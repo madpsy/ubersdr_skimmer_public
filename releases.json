@@ -1,6 +1,24 @@
 {
  "releases": [
   {
+   "version": "v2026.11.29-2",
+   "date": "2026-11-29",
+   "new": [
+    "CW and RTTY can each be skimmed on chosen bands only (--cw, --rtty)",
+    "a macOS build for Apple Silicon (macOS 11 and later), signed and notarised: ubersdr-skimmer-macos-aarch64"
+   ],
+   "changed": [
+    "RBN Watch tells a faded call end or start from two letters run together"
+   ],
+   "fixed": [
+    "no flag for Cape Verde (D4)",
+    "a spot on a band's very edge counted in no band",
+    "on a busy band, a stream's page ran to a hundred screens and took a browser's whole CPU",
+    "watching a busy band's stream sent the page several Mbit/s",
+    "on a busy CW band (a contest) every stream lost seconds of the receiver's IQ at a time: WSPR decoded nothing there, and the other modes missed spots"
+   ]
+  },
+  {
    "version": "v2026.11.23",
    "date": "2026-11-23",
    "new": [
