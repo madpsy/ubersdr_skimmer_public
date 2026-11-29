@@ -1,7 +1,7 @@
 {
  "releases": [
   {
-   "version": "v2026.11.29-2",
+   "version": "v2026.11.29-3",
    "date": "2026-11-29",
    "new": [
     "CW and RTTY can each be skimmed on chosen bands only (--cw, --rtty)",
@@ -15,7 +15,8 @@
     "a spot on a band's very edge counted in no band",
     "on a busy band, a stream's page ran to a hundred screens and took a browser's whole CPU",
     "watching a busy band's stream sent the page several Mbit/s",
-    "on a busy CW band (a contest) every stream lost seconds of the receiver's IQ at a time: WSPR decoded nothing there, and the other modes missed spots"
+    "on a busy CW band (a contest) the digital modes on it ran late and lost the receiver's IQ: WSPR decoded nothing there and FT8, FT4 and JS8 missed decodes; CW's load no longer holds up any other mode",
+    "the skimmer could crash at start when its downloads (the reference files, the release check) began at the same moment"
    ]
   },
   {
