@@ -295,6 +295,7 @@ otherwise (the command line's "before any radio").
 | Key | Type | Option | |
 |---|---|---|---|
 | `enabled` | bool | `--no-cw` when `false` | skim CW (default true) |
+| `bands` | bands | `--cw` | CW on these bands only, each among `bands` (default all) |
 | `nn` | bool | `--cw-nn` `on`/`off` | the CW neural network: each track read again by a network built in (default true) |
 | `all_bands` | bool | `--all-bands` | skim the whole window, CW sub-band or not |
 | `skim_digital` | bool | `--skim-digital` | skim the digital modes' windows too |
@@ -323,6 +324,7 @@ otherwise (the command line's "before any radio").
 | Key | Type | Option | |
 |---|---|---|---|
 | `enabled` | bool | `--no-rtty` when `false` | decode and spot RTTY (default true) |
+| `bands` | bands | `--rtty` | RTTY on these bands only, each among `bands` (default all) |
 | `filter` | bool | `--no-rtty-filter` when `false` | keep CW tracks off FSK (default true; RTTY needs it) |
 | `max_channels` | int 1-1000 | `--max-rtty` | RTTY signals a band decodes at once (default 100) |
 | `tens_hz` | bool | `--tens-hz` | spot frequencies to 10 Hz, as RTTY Skimmer Server's TensHz (default false: 100 Hz) |

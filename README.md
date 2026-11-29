@@ -19,12 +19,13 @@ Beacon Network as RBN Aggregator does (on by default) and to PSK Reporter
 > 3.1.0's `jt9` for them.
 
 It reads more than CW, and `CW: "false"` turns CW off and leaves the rest
-running:
+running (a list of bands, e.g. `CW: "40,20"`, skims CW on those alone):
 
 - **RTTY**: every 45.45 baud, 170 Hz RTTY signal in the bands is decoded,
   its text shown live on the web page's RTTY tab, and the calls it sends are
   spotted as RTTY Skimmer Server does: on the next telnet port (7301), to RBN
-  as RTTY and, when on, to PSK Reporter. `RTTY: "false"` turns it off.
+  as RTTY and, when on, to PSK Reporter. `RTTY: "false"` turns it off;
+  a list of bands, e.g. `RTTY: "20,15"`, decodes it on those alone.
   Spot frequencies are to 100 Hz; `RTTY_TENS_HZ: "true"` makes them 10 Hz
   (`14083.45`), as RTTY Skimmer Server's `TensHz`.
 - **JTTY**: WSJT-X 3.2's JTTY is decoded on its dials (7.090, 14.090, 21.090
@@ -76,8 +77,8 @@ the top.
 This repository holds only what an install needs: the installer, the
 `docker-compose.yml` and the helper scripts. The program comes as the Docker
 image [`madpsy/ubersdr_skimmer`](https://hub.docker.com/r/madpsy/ubersdr_skimmer)
-(amd64 and arm64), and as one file for Linux (x86-64, 64-bit ARM) and Windows
-from [Releases](https://github.com/madpsy/ubersdr_skimmer_public/releases/latest):
+(amd64 and arm64), and as one file for Linux (x86-64, 64-bit ARM), Windows
+and macOS (Apple Silicon) from [Releases](https://github.com/madpsy/ubersdr_skimmer_public/releases/latest):
 run that with no arguments and its web page sets it up ([the setup
 wizard](#the-quickest-start-no-arguments-the-setup-wizard)).
 
@@ -167,11 +168,12 @@ as a config file (passwords left out).
 | `QRZ_VALIDATE` | `false` | `true`, with QRZ lookups (UberSDR's, or `QRZ_USER` and `QRZ_PASSWORD`): spot only calls QRZ knows. A call QRZ does not know is not spotted (and asked again after a day); a spot waits up to 10 s for QRZ's answer. When QRZ cannot answer (down, an error, too slow) the spot goes out as without it, and the call is asked again at its next spot. Beacons are not checked |
 | `AUTO_CALIBRATE` | `false` | `true`: with `RBN`, calibrate the frequency by SM7IUN's skew as each day's list comes in ([Frequency calibration for each radio](#frequency-calibration-for-each-radio): its rules) |
 | `FREQ_CALIBRATION` | `1` | how far the radio reads high: every frequency is divided by it, as by CW Skimmer Server's `FreqCalibration`: a factor (`1.000000468`) or ppm (`+0.5ppm`). [SM7IUN](https://sm7iun.se/rbn/analytics/) measures each RBN skimmer's error daily; the web page's RBN tab shows this skimmer's and the factor to set. A change shows fully in SM7IUN's list from the second day after it. With radios in `EXTRA_ARGS`, this is the default; a `--freq-calibration` after a radio there is that radio's ([Frequency calibration for each radio](#frequency-calibration-for-each-radio)) |
+| `CW` | `true` | skim CW and spot its calls: telnet port 7300, RBN and PSK Reporter. `false` skims none, leaving RTTY, JTTY, FT, WSPR and JS8 running; a list of bands, e.g. `40,20`, skims CW on those alone, each one among `BANDS`, the other bands' streams running for the rest |
 | `CW_NN` | `on` | the CW neural network: each CW signal is read again by a small network built into the program, beside the decoder, so weak, fading and hand-keyed stations are spotted more often, for about a thousandth of a core a signal. `off` reads with the decoder alone |
 | `NOISE_FILTER` | `true` | keep tracks off SSB, data, noise and swept carriers in the CW segments (shown tinted on the web page); `false` tracks them as any signal |
 | `GAP_FILL` | `true` | silence where the UberSDR's packets went missing (found by their timestamps), so WSPR and FT keep time; `false` passes the stream as it comes |
 | `RTTY_FILTER` | `true` | find RTTY (two-tone FSK at the usual shifts) anywhere in the band but the digital modes' windows and keep tracks off it and its sidebands, which CW decoders otherwise read callsigns out of (shown tinted on the web page, with its shift). `false` tracks it as any signal, and decodes no RTTY |
-| `RTTY` | `true` | decode the RTTY found (45.45 baud, 170 Hz; the web page's RTTY tab) and spot its calls by CW's rules: on telnet port 7301, to RBN as RTTY and, with `PSKREPORTER`, to PSK Reporter as RTTY. `false` decodes and spots none; the filter still keeps CW tracks off it |
+| `RTTY` | `true` | decode the RTTY found (45.45 baud, 170 Hz; the web page's RTTY tab) and spot its calls by CW's rules: on telnet port 7301, to RBN as RTTY and, with `PSKREPORTER`, to PSK Reporter as RTTY. `false` decodes and spots none; the filter still keeps CW tracks off it. A list of bands, e.g. `20,15`, decodes it on those alone, each one among `BANDS` |
 | `MAX_RTTY` | `100` | RTTY signals each band decodes at once, shared by its streams (10 m has several); past it a new one goes undecoded (still kept clear of CW tracks), the log says so and the web page's RTTY bar shows it full |
 | `RTTY_TENS_HZ` | `false` | `true`: RTTY spots' frequencies to 10 Hz (`14083.45`), as RTTY Skimmer Server's `TensHz=1`, on telnet ports 7301 and 7303 and to RBN, which keeps the second decimal; `false` to 100 Hz (`14083.5`), as RTTY Skimmer Server's by default. CW's are always 100 Hz |
 | `JTTY` | `true` | decode WSJT-X 3.2's JTTY on its dials (7.090, 14.090, 21.090 and 28.090 MHz) wherever a stream covers one, shown live on the web page's JTTY tab; streams take a dial in where that costs no more of them. Its calls go to telnet port 7302 and PSK Reporter (with `PSKREPORTER`), never to RBN. `false` decodes none; a list of bands, e.g. `40,20,15`, decodes it on those dials only |
@@ -635,18 +637,20 @@ it, its reference files (cty.dat, MASTER.SCP and the like) included: built
 in, and replaced by the latest downloaded unless `--no-fetch`. Download it from
 [Releases](https://github.com/madpsy/ubersdr_skimmer_public/releases/latest):
 `ubersdr-skimmer-linux-x86_64`, `ubersdr-skimmer-linux-aarch64` (Raspberry Pi
-and other 64-bit ARM) or `ubersdr-skimmer-windows-x86_64.exe`. It takes its IQ
+and other 64-bit ARM), `ubersdr-skimmer-windows-x86_64.exe` or
+`ubersdr-skimmer-macos-aarch64` (a Mac with Apple Silicon, macOS 11 or later;
+signed and notarised: `chmod +x` it and run it from Terminal). It takes its IQ
 from exactly one kind of source: `--url`, `--hpsdr`, `--ka9q`, `--driver` or
 `--input`. Live, spots go to telnet port 7300 and the web page is at
 `http://localhost:9101/`; `--help` lists every option.
 
 | Source | Option | Runs on | Radios | Streams | Example |
 |---|---|---|---|---|---|
-| UberSDR receiver | `--url URL` | Linux, Windows | any UberSDR receiver you can reach | one session per band, iq48–iq384 | `--url http://sdr.example.com:8080 --bands all` |
+| UberSDR receiver | `--url URL` | Linux, Windows, macOS | any UberSDR receiver you can reach | one session per band, iq48–iq384 | `--url http://sdr.example.com:8080 --bands all` |
 | HPSDR radio | `--hpsdr IP` | Linux, Windows | Hermes Lite 2, Hermes, Angelia, Orion, ANAN, Red Pitaya, UberSDR's HPSDR bridge | one of the radio's receivers per band, iq48–iq384; on Windows, shared with CWSL tools with `--cwsl` | `--hpsdr 192.168.1.50 --mode iq192 --bands 80,40,30,20` |
 | ka9q-radio | `--ka9q STATUS` | Linux (radiod's host, or the same LAN) | whatever radiod's front end is: RX888, Airspy, Airspy HF+, SDRplay, HackRF, RTL-SDR, FUNcube... | one radiod channel per band, iq48–iq384, made beside its others | `--ka9q hf-status.local --bands all` |
 | Skimmer Server driver | `--driver DLL` | Windows | any radio CW Skimmer Server drives (QS1R, HermesIntf radios, ...) | one of the radio's receivers per band, iq48–iq192; shared with CWSL tools | `--driver C:\Radios\Qs1rIntf.dll --bands 40,30,20` |
-| Recording | `--input FILE` | Linux, Windows | raw IQ as `--record` writes it | one stream | `--input 40m.cf32 --rate 96000 --freq 7020000` |
+| Recording | `--input FILE` | Linux, Windows, macOS | raw IQ as `--record` writes it | one stream | `--input 40m.cf32 --rate 96000 --freq 7020000` |
 
 ### The quickest start: no arguments, the setup wizard
 
@@ -691,7 +695,7 @@ that were not scanned are asked. So a radio's bands that need more receivers
 than it has are said at Bands, and a radio that does not answer is said
 before anything is saved. A file the wizard saves starts.
 
-The file is `~/.config/ubersdr-skimmer/config.json` (Windows
+The file is `~/.config/ubersdr-skimmer/config.json` (macOS too; Windows
 `%APPDATA%\ubersdr-skimmer\config.json`). Every later start with no arguments
 runs from it. Change it on the web page's **Config** tab: **Edit settings**,
 behind the admin password, checked the same way, then **Save and restart**.
@@ -1113,7 +1117,9 @@ and FT2) decodes a stream of files named on stdin with one decoder kept
 running; `jt9 --fast-subtract` gives up WSJT-X's output to the bit, but not
 its decodes, for less CPU. `wsprd -F` and `jt9 --fine-freq` (FST4W) measure
 each decode's frequency to 0.001 Hz, for Doppler work with GPS-locked
-stations. The skimmer does not need either.
+stations. `wsprd -I` and `jt9 --carrier-dir` (FST4W) write each decode's
+carrier, its modulation taken off, as a small IQ `.wav`: its Doppler and
+spread over the whole transmission. The skimmer needs none of these.
 
 ### FT8, FT4, FT2 and WSPR
 
@@ -1390,6 +1396,10 @@ spots:
                      The streams still run for everything else: RTTY, JTTY,
                      FT, WSPR and JS8, the spectrum, the RF tab and
                      listening. Saves the CPU CW reading takes
+  --cw BANDS         CW on these bands only (20,40 or all; default all),
+                     each one among --bands, or no start. The other bands'
+                     streams run as with --no-cw: no CW tracked or read
+                     there, RTTY, JTTY, FT, WSPR and JS8 as always
   --cw-nn on|off     the CW neural network, on by default: each track's audio
                      read again by a small network built into the program,
                      its text one more reading of the track beside the
@@ -1422,6 +1432,10 @@ spots:
                      RTTY Skimmer Server on the telnet port after CW's, to
                      RBN as its RTTY secondary and to PSK Reporter as RTTY.
                      Off with --no-rtty-filter too
+  --rtty BANDS       RTTY on these bands only (20,40 or all; default all),
+                     each one among --bands, or no start. The other bands'
+                     streams decode none, as with --no-rtty; their RTTY
+                     filter still keeps CW tracks off RTTY
   --max-rtty N       RTTY signals each band decodes at once, 1-1000 (default
                      100), shared by its streams; past it, new ones go
                      undecoded (logged, and the web page's RTTY bar full)
