@@ -1,6 +1,13 @@
 {
  "releases": [
   {
+   "version": "v2026.11.30",
+   "date": "2026-11-30",
+   "fixed": [
+    "in a contest, callers in a runner's pile-up were often spotted as calling CQ (their call read beside the runner's TEST or CQ, or the runner's own call unreadable); a CQ is now claimed only where it is plainly the station's, the rest spotted without a type"
+   ]
+  },
+  {
    "version": "v2026.11.29-3",
    "date": "2026-11-29",
    "new": [
