@@ -640,8 +640,8 @@ in, and replaced by the latest downloaded unless `--no-fetch`. Download it from
 and other 64-bit ARM), `ubersdr-skimmer-windows-x86_64.exe` or
 `ubersdr-skimmer-macos-aarch64` (a Mac with Apple Silicon, macOS 11 or later;
 signed and notarised: `chmod +x` it and run it from Terminal). It takes its IQ
-from exactly one kind of source: `--url`, `--hpsdr`, `--ka9q`, `--driver` or
-`--input`. Live, spots go to telnet port 7300 and the web page is at
+from exactly one kind of source: `--url`, `--hpsdr`, `--ka9q`, `--kiwi`,
+`--driver` or `--input`. Live, spots go to telnet port 7300 and the web page is at
 `http://localhost:9101/`; `--help` lists every option.
 
 | Source | Option | Runs on | Radios | Streams | Example |
@@ -649,6 +649,7 @@ from exactly one kind of source: `--url`, `--hpsdr`, `--ka9q`, `--driver` or
 | UberSDR receiver | `--url URL` | Linux, Windows, macOS | any UberSDR receiver you can reach | one session per band, iq48–iq384 | `--url http://sdr.example.com:8080 --bands all` |
 | HPSDR radio | `--hpsdr IP` | Linux, Windows | Hermes Lite 2, Hermes, Angelia, Orion, ANAN, Red Pitaya, UberSDR's HPSDR bridge | one of the radio's receivers per band, iq48–iq384; on Windows, shared with CWSL tools with `--cwsl` | `--hpsdr 192.168.1.50 --mode iq192 --bands 80,40,30,20` |
 | ka9q-radio | `--ka9q STATUS` | Linux (radiod's host, or the same LAN) | whatever radiod's front end is: RX888, Airspy, Airspy HF+, SDRplay, HackRF, RTL-SDR, FUNcube... | one radiod channel per band, iq48–iq384, made beside its others | `--ka9q hf-status.local --bands all` |
+| KiwiSDR running [kiwi-offload](https://github.com/madpsy/kiwi-offload/) | `--kiwi HOST` | Linux, Windows, macOS | a KiwiSDR 1 or 2 running kiwi-offload, which replaces its stock firmware and software (a stock KiwiSDR cannot be used) | one of its wideband receivers per band, each slice as wide as the band (8–14 bits), resampled to a multiple of 12 kHz | `--kiwi kiwisdr.local --bands all` |
 | Skimmer Server driver | `--driver DLL` | Windows | any radio CW Skimmer Server drives (QS1R, HermesIntf radios, ...) | one of the radio's receivers per band, iq48–iq192; shared with CWSL tools | `--driver C:\Radios\Qs1rIntf.dll --bands 40,30,20` |
 | Recording | `--input FILE` | Linux, Windows, macOS | raw IQ as `--record` writes it | one stream | `--input 40m.cf32 --rate 96000 --freq 7020000` |
 
@@ -669,7 +670,11 @@ wizard, in this order:
    the host itself) may set it.
 2. **The source.** **Scan the network** finds UberSDR receivers and HPSDR
    radios (Hermes Lite 2 and the like). You can also type a receiver's
-   address, or name a ka9q-radio `radiod` or a recording. On Windows, a
+   address, or name a ka9q-radio `radiod`, a KiwiSDR running
+   [kiwi-offload](https://github.com/madpsy/kiwi-offload/) (which replaces its
+   stock firmware and software; `kiwisdr.local` to start with, asked at once
+   what it is) or a recording.
+   On Windows, a
    radio's CW Skimmer Server driver (DLL): the DLLs in this program's
    folder and Skimmer Server's are listed, each checked to be a Skimmer
    Server SDR driver (its exports and the DLLs it needs, 32- or 64-bit),
@@ -854,6 +859,67 @@ ubersdr-skimmer-linux-x86_64 --ka9q hf-status.local --bands 40,20 --ka9q-gain 10
   made while a page has the tab open (in a fraction of a second) and tuned
   within radiod's front end. `--radio-password` and `--no-radio` after a
   `--ka9q` are its own.
+
+### From a KiwiSDR running kiwi-offload (`--kiwi`)
+
+> **The KiwiSDR must be running [kiwi-offload](https://github.com/madpsy/kiwi-offload/),
+> which replaces the KiwiSDR's stock firmware and software.** A KiwiSDR on its
+> stock software cannot be used: `--kiwi` speaks kiwi-offload's `kbridge`, which
+> the stock software does not have. kiwi-offload's README says how to install it
+> and how to go back to the stock software.
+
+A KiwiSDR (1 or 2) running kiwi-offload: its FPGA's wideband receivers, each a
+slice of HF up to 1.48 MHz wide, streamed by its `kbridge` over the network.
+The skimmer asks for one slice per band, as wide as the band, so every band
+from 160 to 10 m is skimmed whole at once from one Kiwi.
+
+```
+ubersdr-skimmer-linux-x86_64 --kiwi kiwisdr.local --bands all --call M9PSY
+ubersdr-skimmer-linux-aarch64 --kiwi 192.168.1.40 --bands 80,40,20 --kiwi-bits 14 --call M9PSY
+ubersdr-skimmer-macos-aarch64 --kiwi kiwisdr.local --bands all --kiwi-width skimmed --call M9PSY
+```
+
+- `HOST` is the Kiwi's address or name (`kiwisdr.local`), or `HOST:PORT`
+  for a kbridge not on its port 9073. kbridge is asked first what it is
+  (nothing on the Kiwi changes): its receivers, what its links carry, its GPS.
+- Each band's slice holds the whole band, at its edges in this station's
+  IARU region (`--kiwi-region 1|2|3`; by default from `--locator`, else each
+  band at its widest in any region). 10 m is 1.7 MHz, more than one slice:
+  its slice is 28.000–28.310, its CW, digital and beacon part, everything
+  the skimmer decodes there. `--kiwi-width skimmed` makes every slice only
+  what is decoded in its band (its CW segment, its digital dials), which
+  takes less of the Kiwi's links. 6 m is beyond the Kiwi (it receives to
+  30 MHz).
+- `--kiwi-bits 8|10|12|14` (default 12): bits per sample on the Kiwi's links.
+  12 keeps about 72 dB under the strongest signal of each moment in a
+  slice; 14 is more, and 17% more of the links. Whether the bands fit at the
+  depth asked is checked at the start against what the Kiwi says its links
+  carry (SPI 40, lanes 45, 87 Mbit/s in all on a stock kiwi-offload). Every
+  band at 12 bits takes about 68 Mbit/s with region 1's edges, 77 with
+  region 2's; at 14 bits, 79 and 90 (over). A plan that does not fit is
+  refused, saying the depth that does, or that `--kiwi-width skimmed`
+  would. The setup wizard shows each depth's cost as the bands are chosen.
+- Each slice comes at the Kiwi's ADC clock over 2R, never a rate the
+  decoders take: it is resampled on this host to a multiple of 12 kHz
+  (flat across the band, the clock GPS-measured, so the rate is exact).
+  The Kiwi tunes by its GPS-measured clock too, so frequencies need no
+  calibration where it has GPS.
+- kbridge serves one program at a time: krec, kiwi-offload's HPSDR bridge,
+  or this skimmer. Another attached is said, with who it is. Its own
+  standing slices are put aside while the skimmer has it and come back
+  after. Listeners on the Kiwi's web page can still hear any band the
+  skimmer takes, without a receiver of their own.
+- The stream is UDP, 20 to 80 Mbit/s with every band: keep the Kiwi on the
+  same network. The skimmer asks for a 32 MB receive buffer; on Linux the
+  system caps it (`sysctl -w net.core.rmem_max=33554432` raises the cap), and
+  a smaller one is said at the start. In Docker, `network_mode: host`.
+- With `--web`, the Radio tab is a 192 kHz slice of its own, made while a
+  page has the tab open, where the Kiwi has a receiver to spare.
+  `--radio-password` and `--no-radio` after a `--kiwi` are its own. The
+  Resources tab shows each slice: its receiver, decimation, link, bits and
+  rates, and what the Kiwi's links carry.
+- If the stream stops (the Kiwi restarted, the network down), it is started
+  again after 1 s, then twice as long each time up to 30 s.
 
 ### From a radio's CW Skimmer Server driver (`--driver`, Windows)
 
@@ -1199,6 +1265,9 @@ usage:
                                                      live, from HPSDR radios
   ubersdr-skimmer --ka9q STATUS --bands LIST [options]
                                                      live, from ka9q-radio's radiod
+  ubersdr-skimmer --kiwi HOST --bands LIST [options] live, from a KiwiSDR running
+                                                     kiwi-offload (not the stock
+                                                     KiwiSDR software)
   ubersdr-skimmer --input FILE --rate HZ --freq HZ [options]  offline, from raw IQ
   ubersdr-skimmer [--config FILE]                    the settings from a config
                                                      file (no arguments: the default
@@ -1322,6 +1391,35 @@ input:
                      (default: radiod's)
   --ka9q-agc-threshold DB
                      its threshold, dB (default: radiod's)
+  --kiwi HOST        a KiwiSDR running kiwi-offload, which replaces the
+                     KiwiSDR's stock firmware and software
+                     (https://github.com/madpsy/kiwi-offload/): a KiwiSDR
+                     on its stock software cannot be used. By its kbridge's
+                     address (HOST, or HOST:PORT; port 9073), e.g.
+                     kiwisdr.local. One of its wideband receivers per band of
+                     --bands, each slice as wide as the band in this station's
+                     IARU region (--kiwi-width, --kiwi-region; 10 m its
+                     28.000-28.310, CW, digital and beacons: the band is wider
+                     than a slice), or the one of --freq (as wide as --mode).
+                     Each is resampled to a multiple of 12 kHz for the
+                     decoders; its clock is the Kiwi's GPS-measured one. At
+                     start the plan is checked against what the Kiwi says its
+                     links carry: not fitting, it says what would. kbridge
+                     serves one program at a time (krec, the HPSDR bridge or
+                     this). --bands, --freq and the --kiwi options after a
+                     --kiwi are that Kiwi's; repeat it for another, with bands
+                     of its own. A receiver to spare, with --web: a Radio tab
+                     of its own (--radio-password, --no-radio). Not with
+                     --url, --input, --driver, --hpsdr or --ka9q
+  --kiwi-bits N      bits per sample on the Kiwi's links, 8, 10, 12 (default)
+                     or 14: more is more dynamic range in each slice, and
+                     more of the links (14: 17% more than 12)
+  --kiwi-width W     band (default): each slice the whole band; skimmed: only
+                     what is decoded there (CW, the digital dials), less of
+                     the links
+  --kiwi-region R    the IARU region whose band edges the slices take, 1, 2
+                     or 3; auto (default) by --locator, else each band at its
+                     widest in any
   --input FILE       raw interleaved IQ ('-' for stdin); FILE,FILE,... (with
                      --freq HZ,HZ,...) the receivers of one radio, recorded
                      together (--record's FILE-KHZ files), read side by side

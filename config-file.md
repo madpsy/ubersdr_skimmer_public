@@ -150,7 +150,8 @@ needed for a live run (and `source` only because a live run needs one).
 - `"ubersdr"`: an UberSDR receiver (`--url`).
 - `"input"`: a file of raw IQ (`--input`), offline.
 - `"radios"`: an array of radios, each one an HPSDR radio, a ka9q-radio
-  radiod, or (Windows) a radio through its Skimmer Server driver. Each is an
+  radiod, a KiwiSDR running kiwi-offload, or (Windows) a radio through its
+  Skimmer Server driver. Each is an
   object with `"kind"` saying which, and only the keys that kind takes.
   The kinds are not mixed in one run, as on the command line.
 
@@ -212,10 +213,10 @@ Every radio, of any kind:
 
 | Key | Type | Option | |
 |---|---|---|---|
-| `kind` | enum `hpsdr` `ka9q` `driver` | `--hpsdr`, `--ka9q`, `--driver` | which kind of radio (required) |
+| `kind` | enum `hpsdr` `ka9q` `kiwi` `driver` | `--hpsdr`, `--ka9q`, `--kiwi`, `--driver` | which kind of radio (required) |
 | `bands` | bands | `--bands` after the radio | its bands (no band on two radios); `"10:cw"` and the like one segment alone, as the receiver's |
 | `freq_hz` | number | `--freq` after the radio | one receiver at this centre instead |
-| `mode` | enum `iq48` `iq96` `iq192` `iq384` | `--mode` after the radio | its receivers' width (a driver: no iq384) |
+| `mode` | enum `iq48` `iq96` `iq192` `iq384` | `--mode` after the radio | its receivers' width (a driver: no iq384; a Kiwi: only a `freq_hz` slice's) |
 | `freq_calibration` | number or string | `--freq-calibration` after the radio | its own calibration |
 | `freq_calibration_since` | string | `--freq-calibration-since` after the radio | when it was put in use (UTC): written with it when it changes while running |
 | `auto_calibrate` | bool | `--auto-calibrate` after the radio | with RBN, this radio's calibration by SM7IUN's daily skew (any number of radios; `radio_defaults`' for every radio) |
@@ -250,6 +251,19 @@ Every radio, of any kind:
 | `agc.headroom_db` | number 0-100 | `--ka9q-headroom` | |
 | `agc.threshold_db` | number 0-100 | `--ka9q-agc-threshold` | |
 | `radio_tab` | bool | `--no-radio` when `false` | a Radio tab on a channel of its own |
+| `radio_password` | string | `--radio-password` | |
+
+`kind: "kiwi"` adds (the KiwiSDR must be running
+[kiwi-offload](https://github.com/madpsy/kiwi-offload/), which replaces its
+stock firmware and software; a stock KiwiSDR cannot be used):
+
+| Key | Type | Option | |
+|---|---|---|---|
+| `host` | string | `--kiwi` | its kbridge's address, `kiwisdr.local` or `HOST:PORT` (port 9073) (required) |
+| `bits` | int 8, 10, 12 or 14 | `--kiwi-bits` | bits per sample on its links (default 12); checked to fit at the start |
+| `width` | enum `band` `skimmed` | `--kiwi-width` | each slice the whole band (default), or only what is decoded there |
+| `region` | enum `auto` `1` `2` `3` | `--kiwi-region` | the IARU region whose band edges the slices take (default: by `station.locator`) |
+| `radio_tab` | bool | `--no-radio` when `false` | a Radio tab on a slice of its own |
 | `radio_password` | string | `--radio-password` | |
 
 `kind: "driver"` (Windows only) adds:
@@ -667,6 +681,28 @@ the second radio's own calibration, the first the default.
   }
 }
 ```
+
+### A KiwiSDR, every band whole at 14 bits
+
+The KiwiSDR must be running [kiwi-offload](https://github.com/madpsy/kiwi-offload/),
+which replaces its stock firmware and software: a KiwiSDR on its stock
+software cannot be used.
+
+```json
+{
+  "version": 1,
+  "station": { "call": "MM9PSY", "locator": "IO86ha" },
+  "source": {
+    "radios": [
+      { "kind": "kiwi", "host": "kiwisdr.local", "bands": "all", "bits": 14 }
+    ]
+  }
+}
+```
+
+Region 1's edges (by the locator) at 14 bits take about 79 of the Kiwi's
+87 Mbit/s; region 2's would not fit, and the start would say that 12 bits
+or `"width": "skimmed"` does.
 
 ### A recording, offline
 
