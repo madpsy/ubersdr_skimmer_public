@@ -1,8 +1,13 @@
 {
  "releases": [
   {
-   "version": "v2026.11.30-2",
+   "version": "v2026.11.30-3",
    "date": "2026-11-30",
+   "new": [
+    "KiwiSDRs as a source, when they run kiwi-offload (https://github.com/madpsy/kiwi-offload/), which replaces the KiwiSDR's stock firmware and software: a KiwiSDR on its stock software cannot be used. --kiwi HOST, or KiwiSDR in the setup wizard (kiwisdr.local to start with, tested at once): one of the Kiwi's wideband receivers per band, each slice as wide as the whole band in your IARU region, so every band from 2200 to 10 m is skimmed whole at once from one Kiwi; 10 m as its CW, digital and beacon part (28.000-28.310)",
+    "a KiwiSDR's bit depth (--kiwi-bits 8, 10, 12 or 14, 12 by default) and slice width (--kiwi-width band or skimmed): what the bands take of the Kiwi's links is checked against what the Kiwi says it carries, the setup wizard showing each depth's cost as the bands are chosen, and a start that would not fit says the depth or width that does",
+    "a KiwiSDR's Radio tab, a 192 kHz slice of its own while a page has it open, and its Resources tab entry: its receivers, each slice's decimation, link, rate, level and peak, what its links carry as planned and as measured, its GPS and tuning clock, ADC clipping, and any datagrams or samples lost"
+   ],
    "fixed": [
     "in a contest, callers in a runner's pile-up were often spotted as calling CQ (their call read beside the runner's TEST or CQ, or the runner's own call unreadable); a CQ is now claimed only where it is plainly the station's, the rest spotted without a type"
    ]
