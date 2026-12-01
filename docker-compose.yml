@@ -97,6 +97,7 @@ services:
       # QTH: ""               # location (default: the receiver's)
       # LOCATOR: ""           # 6-character locator (default: the receiver's)
       # VALIDATION: "normal"  # relaxed, normal or strict
+      # SELF_SPOTTING: "false"  # "true": spot the station's own call (by default never: it hears itself transmit, on its harmonics too)
       # RBN_DRY_RUN: "false"  # sign on to RBN and judge spots, but upload none
       # RBN_BAD_CALLS: "false"  # "true": send RBN no spot of a call in ./cache/BadCalls.txt (one call a line)
       # WEB_PORT: "6101"      # the web page, proxied by UberSDR at /addon/skimmer/

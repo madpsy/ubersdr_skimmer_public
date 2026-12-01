@@ -144,6 +144,7 @@ as a config file (passwords left out).
 | `CALLSIGN` | the receiver's | spots go out as `CALLSIGN-#` (default: `cw_skimmer_callsign`, else the receiver's callsign) |
 | `NAME`, `QTH`, `LOCATOR` | the receiver's | the station, for the telnet sign-on and RBN |
 | `VALIDATION` | `normal` | `relaxed`, `normal` or `strict` |
+| `SELF_SPOTTING` | `false` | `true`: spot the station's own call. By default it is never spotted, in any mode or anywhere (telnet, RBN, PSK Reporter, WSPRnet, the web page, MQTT, the feed, `WSJTX_OUT`): a station hears itself when it transmits, strongly and on its harmonics. Its own call is `CALLSIGN` and the reporters' (`RBN_CALL`, `PSKREPORTER_CALL`, `WSPRNET_CALL`), however written (`MM3NDH/P`, `EA8/MM3NDH`) |
 | `RBN` | `true` | report spots to the Reverse Beacon Network (as RBN Aggregator does); `false` turns it off. RBN needs the station's locator: without one (the receiver publishes no GPS locator and `LOCATOR` is unset) the reporter does not start, the log says so, and the skimmer runs on without it |
 | `RBN_DRY_RUN` | `false` | sign on to RBN and judge spots, but upload none |
 | `RBN_CALL` | `CALLSIGN` | the call RBN knows the skimmer by, its spots as `RBN_CALL-#` |
@@ -653,6 +654,15 @@ from exactly one kind of source: `--url`, `--hpsdr`, `--ka9q`, `--kiwi`,
 | Skimmer Server driver | `--driver DLL` | Windows | any radio CW Skimmer Server drives (QS1R, HermesIntf radios, ...) | one of the radio's receivers per band, iq48–iq192; shared with CWSL tools | `--driver C:\Radios\Qs1rIntf.dll --bands 40,30,20` |
 | Recording | `--input FILE` | Linux, Windows, macOS | raw IQ as `--record` writes it | one stream | `--input 40m.cf32 --rate 96000 --freq 7020000` |
 
+A radio that cannot be reached as the skimmer starts (`--hpsdr`, `--ka9q`,
+`--kiwi` or `--driver`: off, not up yet, its address wrong, another program
+using it) does not stop it: it is tried again every 5 s until it answers, and
+the skimmer then starts as usual. Meanwhile the log says which radio and why
+(again once a minute), and the web page, on its usual port, says so too, with
+the Config tab's editor to put a wrong setting right (saving restarts the
+skimmer). A setting that cannot work (bands that do not fit the radio, a band
+on two radios) still stops the start, saying why.
+
 ### The quickest start: no arguments, the setup wizard
 
 Run it with no arguments (on Windows, double-click the `.exe`) and open
@@ -686,7 +696,8 @@ wizard, in this order:
 4. **Decoders**: CW, RTTY, JTTY, FT8, FT4, FT2, JS8, WSPR and FST4W. A band
    given a decoder is added to the bands skimmed if no stream would hold it.
 5. **Station**: callsign, locator, name and location. A receiver's can be
-   filled in from it.
+   filled in from it. **Self spotting**, off, leaves the station's own call
+   unspotted (it hears itself transmit); tick it to spot it.
 6. **Reporting**: RBN (licensed amateurs only, under your own call), PSK
    Reporter, WSPRnet; QRZ.com lookups.
 7. **Services**: the telnet and web ports, and the addresses admin is allowed
@@ -722,6 +733,13 @@ Away from a receiver there is nowhere to take the station from. Give `--call`,
 and for RBN (`--rbn`) also `--name`, `--qth` and `--locator`. `--pskreporter`
 reports to PSK Reporter as well (off by default; it needs `--call` and
 `--locator`), and `--pskreporter-antenna` names the antenna.
+
+The station's own call is never spotted, in any mode or anywhere: when it
+transmits, the skimmer hears it strongly, and on its harmonics too, and
+would spot it on bands it is not on. That is `--call` and the reporters'
+calls (`--rbn-call`, `--psk-call`, `--wsprnet-call`), however written
+(`MM3NDH/P`, `EA8/MM3NDH`). `--self-spotting` (`spots.self_spotting` in the
+config file, Self spotting in the wizard's Station step) spots it as any other.
 
 ### From an UberSDR receiver (`--url`)
 
@@ -1444,6 +1462,12 @@ spots:
                      for MIN minutes, whatever spotted it (two streams on one
                      signal), unless as a CQ after a DE or blank spot, or a
                      DE after a blank one; 0 for no hold (default 5)
+  --self-spotting    spot this station's own call (--call, --rbn-call,
+                     --psk-call, --wsprnet-call; MM3NDH/P and EA8/MM3NDH
+                     too). Off by default: it is never spotted, in any mode,
+                     anywhere (telnet, RBN, PSK Reporter, wsprnet, the page,
+                     MQTT, the spot stream, --wsjtx-out), since a station
+                     hears itself transmit, strongly and on its harmonics
   --freq-calibration F
                      how far the radio reads high: every spot's frequency is
                      divided by F (default 1), so over 1 lowers them. F is a

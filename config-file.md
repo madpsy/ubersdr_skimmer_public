@@ -332,6 +332,7 @@ otherwise (the command line's "before any radio").
 | `squelch_db` | int | `--squelch` | minimum SNR to spot (default 0) |
 | `respot_min` | number | `--respot` | spot a station again only after this (default 10) |
 | `hold_min` | number | `--spot-hold` | never the same call, mode and kHz within this, whatever spotted it; 0 none (default 5) |
+| `self_spotting` | bool | `--self-spotting` | spot the station's own call (`station.call` and the reporters' calls), in any mode (default false: never, anywhere) |
 
 ### `rtty`
 
