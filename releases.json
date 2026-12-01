@@ -1,6 +1,19 @@
 {
  "releases": [
   {
+   "version": "v2026.12.01",
+   "date": "2026-12-01",
+   "new": [
+    "the station's own call is no longer spotted (it hears itself transmit); --self-spotting spots it as before"
+   ],
+   "changed": [
+    "a radio that cannot be reached at start no longer stops the skimmer: it is tried again every 5 s, the web page saying why meanwhile"
+   ],
+   "fixed": [
+    "with a KiwiSDR the start could hang with no web page, most often with [host] slices in kiwi-offload's config"
+   ]
+  },
+  {
    "version": "v2026.11.30-3",
    "date": "2026-11-30",
    "new": [
