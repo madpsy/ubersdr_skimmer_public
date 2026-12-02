@@ -145,7 +145,8 @@ needed for a live run (and `source` only because a live run needs one).
 
 ### The source
 
-`source` holds exactly one key: where the IQ comes from.
+`source` says where the IQ comes from: one of these, or `ubersdr` and
+`radios` together (radios beside the receiver).
 
 - `"ubersdr"`: an UberSDR receiver (`--url`).
 - `"input"`: a file of raw IQ (`--input`), offline.
@@ -153,7 +154,14 @@ needed for a live run (and `source` only because a live run needs one).
   radiod, a KiwiSDR running kiwi-offload, or (Windows) a radio through its
   Skimmer Server driver. Each is an
   object with `"kind"` saying which, and only the keys that kind takes.
-  The kinds are not mixed in one run, as on the command line.
+  Radios of different kinds may be given together (a KiwiSDR for 80 m
+  beside a radiod for 40 m), as on the command line: each with bands of its
+  own, no band on two radios.
+- `"ubersdr"` and `"radios"` together: the receiver with radios beside it,
+  each with bands of its own (no band on two of them). The receiver's keys
+  are its own; `radio_defaults` are the radios' alone, and a radio's own
+  keys are its own (it takes none of the receiver's: its calibration, its
+  mode). A recording (`input`) stands alone.
 
 ## Every key
 
@@ -253,7 +261,7 @@ Every radio, of any kind:
 | `radio_tab` | bool | `--no-radio` when `false` | a Radio tab on a channel of its own |
 | `radio_password` | string | `--radio-password` | |
 
-`kind: "kiwi"` adds (the KiwiSDR must be running
+`kind: "kiwi"` adds (the KiwiSDR, or FlyDog SDR, must be running
 [kiwi-offload](https://github.com/madpsy/kiwi-offload/), which replaces its
 stock firmware and software; a stock KiwiSDR cannot be used):
 
@@ -263,6 +271,7 @@ stock firmware and software; a stock KiwiSDR cannot be used):
 | `bits` | int 8, 10, 12 or 14 | `--kiwi-bits` | bits per sample on its links (default 12); checked to fit at the start |
 | `width` | enum `band` `skimmed` | `--kiwi-width` | each slice the whole band (default), or only what is decoded there |
 | `region` | enum `auto` `1` `2` `3` | `--kiwi-region` | the IARU region whose band edges the slices take (default: by `station.locator`) |
+| `data` | enum `udp` `tcp` | `--kiwi-data` | how the stream comes: over UDP (default), or on the TCP connection (a tunnel, a network without UDP) |
 | `radio_tab` | bool | `--no-radio` when `false` | a Radio tab on a slice of its own |
 | `radio_password` | string | `--radio-password` | |
 
