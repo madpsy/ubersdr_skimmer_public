@@ -1,6 +1,23 @@
 {
  "releases": [
   {
+   "version": "v2026.12.03",
+   "date": "2026-12-03",
+   "new": [
+    "FlyDog SDR support through --kiwi (with kiwi-offload), 6 m included",
+    "--kiwi-data tcp, for reaching a Kiwi through an ssh tunnel or where UDP is blocked",
+    "a download for a Raspberry Pi 3B or later on a 32-bit OS (linux-armhf), without the neural networks",
+    "radios of different kinds in one skimmer, and beside an UberSDR receiver (--url URL --bands 20 --kiwi HOST --bands 40), each with bands of its own"
+   ],
+   "changed": [
+    "the telnet sign-on names the skimmer and its release (Skimmer Server UberSDR-v2026.12.03 is operated by ...), so a node run through RBN Aggregator shows as UberSDR on RBN's node list"
+   ],
+   "fixed": [
+    "misread calls such as TU/R3A, EST/R3A and CR3A/5 were spotted, and kept being spotted",
+    "on an UberSDR whose CW skimmer callsign was never set (N0CALL), the skimmer spotted as N0CALL instead of the receiver's own callsign"
+   ]
+  },
+  {
    "version": "v2026.12.01",
    "date": "2026-12-01",
    "new": [
