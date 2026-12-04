@@ -60,6 +60,100 @@ else
 fi
 
 # ---------------------------------------------------------------------------
+# The ./config volume
+# ---------------------------------------------------------------------------
+# A docker-compose.yml from before 2026-10-19 mounts ./cache alone, and an
+# existing one is never fetched over. What the skimmer keeps in /data/config
+# (the key cluster.ubersdr.org gave it, the spots of the last 24 hours, the
+# Analytics and RF tabs' charts, a config file) was then in the container
+# itself and went at every update: a new key each time. Such a file is given
+# the volume here, by two lines added after its ./cache line and no other
+# change, and only when docker compose says the result mounts what it did
+# before and /data/config; the file as it was is kept beside it. Anything
+# else (a volume already there, however written; no ./cache line, or several;
+# a file compose cannot read) is left alone, with a warning where the volume
+# is still missing. Never fails the install.
+
+CONFIG_TARGET="/data/config"
+CONFIG_VOLUME="- ./config:${CONFIG_TARGET}"
+
+# The mounts' targets of the compose file(s) given (none: those `up` uses).
+compose_targets() {
+    docker compose "$@" config 2>/dev/null | awk '$1 == "target:" { print $2 }' | sort
+}
+
+# count: how many volume lines mount /data/cache. fix: the file, with the
+# ./config volume after that line, indented as it is (and ending as it does:
+# a file with CRLF line ends keeps them).
+cache_volume_lines() {
+    awk -v mode="$1" -v volume="${CONFIG_VOLUME}" -v q="'" '
+        BEGIN { re = "^ *- +[\"" q "]?[^ #\"" q "]+:/data/cache/?(:[a-z,]+)?[\"" q "]? *(#.*)?$" }
+        {
+            line = $0; cr = ""
+            if (line ~ /\r$/) { cr = "\r"; sub(/\r$/, "", line) }
+            if (line ~ re) {
+                n++
+                if (mode == "fix") {
+                    match(line, /^ */)
+                    indent = substr(line, 1, RLENGTH)
+                    print
+                    print indent "# Kept over an update: the cluster key, the last 24 hours of spots, the charts (added by install.sh)" cr
+                    print indent volume cr
+                    next
+                }
+            }
+            if (mode == "fix") print
+        }
+        END { if (mode == "count") print n + 0 }' "$2"
+}
+
+ensure_config_volume() {
+    local file="$1" new="$1.new" backup="$1.before-config-volume"
+    local before after wanted lines why=""
+    rm -f "${new}"
+    if ! before="$(compose_targets)"; then
+        echo "warning: docker compose cannot read ${file}, so its volumes were not checked" >&2
+        return 0
+    fi
+    if grep -qxF "${CONFIG_TARGET}" <<<"${before}"; then return 0; fi
+
+    lines="$(cache_volume_lines count "${file}" 2>/dev/null)" || lines=""
+    if grep -q "^${CONFIG_TARGET}/" <<<"${before}"; then
+        why="something is mounted inside ${CONFIG_TARGET} already"
+    elif [[ "${lines}" != "1" ]]; then
+        why="it has ${lines:-no} ./cache volume lines to add it after, not one"
+    elif ! cache_volume_lines fix "${file}" >"${new}" 2>/dev/null; then
+        why="the new file could not be written"
+    elif ! after="$(compose_targets -f "${new}")"; then
+        why="docker compose could not read the result"
+    else
+        wanted="$(printf '%s\n%s\n' "${before}" "${CONFIG_TARGET}" | sed '/^$/d' | sort)"
+        if [[ "${after}" != "${wanted}" ]]; then
+            why="the result did not mount what was expected"
+        elif ! { [[ -e "${backup}" ]] || cp -p "${file}" "${backup}"; }; then
+            why="the file could not be copied to ${backup} first"
+        elif ! cat "${new}" >"${file}"; then
+            why="${file} could not be written (as it was: ${backup})"
+        fi
+    fi
+    rm -f "${new}"
+
+    if [[ -n "${why}" ]]; then
+        echo "warning: ${file} has no ./config volume, and it was not added: ${why}." >&2
+        echo "         Without it the skimmer's cluster key, its last 24 hours of spots and its" >&2
+        echo "         charts are lost at every update. To keep them, add this line under the" >&2
+        echo "         service's volumes: (beside the ./cache one), then run ./restart.sh:" >&2
+        echo "             ${CONFIG_VOLUME}" >&2
+        return 0
+    fi
+    echo "${file}: added the ./config volume (${CONFIG_VOLUME}), so the skimmer's cluster key,"
+    echo "  its last 24 hours of spots and its charts are kept over an update from now on."
+    echo "  Nothing else in the file was changed; as it was: ${backup}"
+}
+
+ensure_config_volume "${COMPOSE_FILE}" || true
+
+# ---------------------------------------------------------------------------
 # Fetch helper scripts
 # ---------------------------------------------------------------------------
 
