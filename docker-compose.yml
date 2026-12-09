@@ -131,6 +131,30 @@ services:
       # PATT3CH_FILE: "true"  # your own patt3ch.lst, in ./cache; also CTY_FILE, SCP_FILE, CALLS_FILE, BCN_FILE,
       #                       # RTTY_CONTESTS_FILE ("true": the file of that name in ./cache, or a path); never fetched over
       # EXTRA_ARGS: ""        # anything else (see: docker exec skimmer ubersdr-skimmer --help)
+      # An SDRplay RSP instead of the UberSDR receiver (OpenRSP's SDRplay API is
+      # in the image): uncomment these, the two /dev/bus/usb lines below, and
+      # put the RSP's udev rule on the host (README: SDRplay RSPs).
+      # SDRPLAY: "any"        # its serial number, or "any" (the only one plugged in)
+      # SDRPLAY_TUNER: "1"    # an RSPduo's: 1, 2, or "both" (one band each; SDRPLAY_BANDS2 tuner 2's)
+      # SDRPLAY_ANTENNA: "A"  # A, B, C or hiz, as the model has them
+      # SDRPLAY_GAIN: "agc"   # or "GR:LNA" fixed
+      #   (BANDS above: bands within one window of it, e.g. "30,20", "17,15" or
+      #   "80,60,40"; "all" is taken as "30,20". The receiver's call is no
+      #   longer there to take: set CALLSIGN, and LOCATOR, for spots)
+      # An Airspy HF+ instead (its library is built in): uncomment this, the two
+      # /dev/bus/usb lines below, and put its udev rule on the host (README:
+      # Airspy HF+).
+      # AIRSPYHF: "any"       # its serial number (16 hex digits), or "any" (the only one plugged in)
+      # AIRSPYHF_GAIN: "agc"  # "agc:low", or "ATT" fixed (0-48 dB); each "+preamp" or not
+      #   (BANDS above: its one band, e.g. "20"; "all" is taken as "20")
+      # An RTL-SDR instead (its driver is built in; HF needs an RTL-SDR Blog
+      # V4): uncomment this, the two /dev/bus/usb lines below, and on the host
+      # put its udev rule and keep the kernel's TV driver off it (README:
+      # RTL-SDR).
+      # RTLSDR: "any"         # its serial number, or "any" (the only one plugged in)
+      # RTLSDR_GAIN: "agc"    # or the tuner's gain fixed, "0"-"50" dB
+      # RTLSDR_BIAS_TEE: "false"  # "true": 4.5 V on its antenna input, for an active antenna
+      #   (BANDS above: its one band, e.g. "20"; "all" is taken as "20")
       # CONFIG: "/data/config/ubersdr-skimmer/config.json"  # settings from a config file
       #                     # instead of these variables (see the README): the file is
       #                     # ./config/ubersdr-skimmer/config.json beside this one
@@ -141,6 +165,10 @@ services:
       # kept over a restart or an update (and with CONFIG, the config
       # file's directory)
       - ./config:/data/config
+      # An SDRplay RSP, an Airspy HF+ or an RTL-SDR: the host's USB (with device_cgroup_rules below)
+      # - /dev/bus/usb:/dev/bus/usb
+    # device_cgroup_rules:
+    #   - "c 189:* rmw"     # USB devices, as they come and go (an RSP comes back as a new one once its firmware is in)
     # The telnet port is reachable from the other containers as skimmer:7300,
     # RTTY's spots (RTTY Skimmer Server's format) as skimmer:7301, JTTY's
     # as skimmer:7302, every mode's as skimmer:7303.

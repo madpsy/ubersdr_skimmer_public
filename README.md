@@ -210,6 +210,17 @@ as a config file (passwords left out).
 | `CTY_FILE`, `SCP_FILE`, `CALLS_FILE`, `BCN_FILE`, `PATT3CH_FILE`, `RTTY_CONTESTS_FILE` | | your own cty.dat, MASTER.SCP, cluster-cw-calls.txt, bcn.csv, patt3ch.lst or rtty-contests.txt instead of the fetched or built-in one: `true` for the file of that name in `./cache` (`~/ubersdr/skimmer/cache/patt3ch.lst`), or a path in the container. Used always and never fetched over; the Reference files tab says which copy is in use |
 | `EXTRA_ARGS` | | any other option (all of them under [Every option](#every-option)) |
 | `CONFIG` | | a [config file](#a-config-file-instead) to take every setting from instead, e.g. `/data/config/ubersdr-skimmer/config.json`; the variables above are then unused |
+| `SDRPLAY` | | skim an SDRplay RSP plugged into the host instead of the receiver: its serial number, or `any` (the only one): see [An SDRplay RSP in Docker](#an-sdrplay-rsp-in-docker). `UBERSDR_URL`, `UBERSDR_PASSWORD`, `IQ_MODE`, `MIN_MARGIN` and `GAP_FILL` are then unused; `BANDS` must lie in one window of the RSP (e.g. `30,20`, `17,15`, `80,60,40`; unset or `all`, `30,20`; with `SDRPLAY_TUNER` `both`, one band, `40`). Set `CALLSIGN` and `LOCATOR`: there is no receiver to take them from |
+| `SDRPLAY_TUNER` | `1` | an RSPduo's tuner: `1`, `2`, or `both` (its two tuners as two radios, one band each: `BANDS` tuner 1's, `SDRPLAY_BANDS2` tuner 2's) |
+| `SDRPLAY_BANDS2` | | with `SDRPLAY_TUNER` `both`, tuner 2's band |
+| `SDRPLAY_ANTENNA` | `A` | the RSP's input: `A`, `B`, `C` or `hiz`, as the model has them (an RSPduo's `hiz` is tuner 1's) |
+| `SDRPLAY_GAIN` | `agc` | `agc`, `agc:LNA` (the AGC, the LNA no lower than that state), or `GR:LNA` fixed (IF gain reduction 20–59 dB, LNA state) |
+| `SDRPLAY_NOTCHES` | `true` | `false`: the RSP's FM and DAB notch filters off |
+| `AIRSPYHF` | | skim an Airspy HF+ plugged into the host instead of the receiver: its serial number (16 hex digits), or `any` (the only one): see [An Airspy HF+ in Docker](#an-airspy-hf-in-docker). `UBERSDR_URL`, `UBERSDR_PASSWORD`, `IQ_MODE`, `MIN_MARGIN` and `GAP_FILL` are then unused; `BANDS` is its one band (unset or `all`, `20`). Set `CALLSIGN` and `LOCATOR`: there is no receiver to take them from |
+| `AIRSPYHF_GAIN` | `agc` | `agc`, `agc:low` (its AGC at its low threshold), or `ATT` fixed (its attenuator, 0–48 dB in 6 dB steps, AGC off); each `+preamp` for its preamp (e.g. `agc+preamp`) |
+| `RTLSDR` | | skim an RTL-SDR dongle plugged into the host instead of the receiver: its serial number, or `any` (the only one): see [An RTL-SDR in Docker](#an-rtl-sdr-in-docker). `UBERSDR_URL`, `UBERSDR_PASSWORD`, `IQ_MODE`, `MIN_MARGIN` and `GAP_FILL` are then unused; `BANDS` is its one band (unset or `all`, `20`). Set `CALLSIGN` and `LOCATOR`: there is no receiver to take them from |
+| `RTLSDR_GAIN` | `agc` | `agc` (the skimmer's AGC), or the tuner's gain fixed, 0–50 dB |
+| `RTLSDR_BIAS_TEE` | `false` | `true`: 4.5 V on its antenna input, for an active antenna (RTL-SDR Blog V3, V4) |
 
 Each band is its own session on the receiver. UberSDR's usual configuration
 lets addons on its Docker network past the session limits; if yours does not,
@@ -221,6 +232,67 @@ reference list is also built into the program (the latest there was when it
 was built), so it has them before, or without, any download; the web page's
 Reference files and Config tabs say which copy is in use for each: fetched
 online, built in or a local file.
+
+### An SDRplay RSP in Docker
+
+The image carries the SDRplay API ([OpenRSP](https://openrsp.dev)'s, a
+drop-in for SDRplay's) and starts its service itself. Three things on the
+host, once:
+
+1. The RSP's udev rule, so the container (which does not run as root) may
+   open it: `/etc/udev/rules.d/66-sdrplay.rules` with
+   `SUBSYSTEM=="usb", ATTR{idVendor}=="1df7", MODE:="0666"`, then
+   `sudo udevadm control --reload-rules`, and unplug the RSP and plug it in
+   again. (SDRplay's API or OpenRSP installed on the host puts it there; then
+   stop the host's own service, `sudo systemctl disable --now sdrplay`: one
+   service at a time may have the RSP.)
+2. In `docker-compose.yml`, uncomment the two USB lines: `- /dev/bus/usb:/dev/bus/usb`
+   under `volumes`, and `device_cgroup_rules: ["c 189:* rmw"]` (the RSP comes
+   back as a new USB device once its firmware is loaded).
+3. `SDRPLAY: "any"` (or its serial number) and `BANDS` within one window of
+   it, e.g. `"30,20"`, then `./restart.sh`.
+
+`docker exec skimmer ubersdr-skimmer --sdrplay-check` says what is missing,
+layer by layer, and streams from each RSP for a moment.
+
+### An Airspy HF+ in Docker
+
+The skimmer has Airspy's library built in: nothing to install in the image.
+Three things on the host, once:
+
+1. The HF+'s udev rule, so the container (which does not run as root) may
+   open it: `/etc/udev/rules.d/52-airspyhf.rules` with
+   `SUBSYSTEM=="usb", ATTR{idVendor}=="03eb", ATTR{idProduct}=="800c", MODE:="0666"`,
+   then `sudo udevadm control --reload-rules`, and unplug the HF+ and plug it
+   in again. (Airspy's own rule gives it to the `plugdev` group only; `:=`
+   keeps a distribution's `libairspyhf` package's rule from setting it back.)
+2. In `docker-compose.yml`, uncomment the two USB lines, as for an RSP.
+3. `AIRSPYHF: "any"` (or its serial number) and `BANDS` its one band, e.g.
+   `"20"`, then `./restart.sh`.
+
+`docker exec skimmer ubersdr-skimmer --airspyhf-check` says what is missing,
+layer by layer, and streams from each HF+ for a moment.
+
+### An RTL-SDR in Docker
+
+The skimmer has the RTL-SDR Blog driver built in: nothing to install in the
+image. Three things on the host, once:
+
+1. Keep the kernel's TV driver off it, and let the container (which does not
+   run as root) open it: `/etc/modprobe.d/blacklist-rtlsdr.conf` with
+   `blacklist dvb_usb_rtl28xxu`, and `/etc/udev/rules.d/52-rtlsdr.rules`
+   with
+   `SUBSYSTEM=="usb", ATTRS{idVendor}=="0bda", ATTRS{idProduct}=="2838", MODE:="0666"`
+   (and the same line with `2832`; `:=` keeps a distribution's `librtlsdr`
+   package's rule from setting it back), then `sudo rmmod dvb_usb_rtl28xxu`,
+   `sudo udevadm control --reload-rules`, and unplug the dongle and plug it
+   in again.
+2. In `docker-compose.yml`, uncomment the two USB lines, as for an RSP.
+3. `RTLSDR: "any"` (or its serial number) and `BANDS` its one band, e.g.
+   `"20"`, then `./restart.sh`.
+
+`docker exec skimmer ubersdr-skimmer --rtlsdr-check` says what is missing,
+layer by layer, and streams from each dongle for a moment.
 
 ### Spots and charts kept over a restart
 
@@ -644,7 +716,7 @@ no `--ft8-nn` or `--cw-nn`), `ubersdr-skimmer-windows-x86_64.exe` or
 `ubersdr-skimmer-macos-aarch64` (a Mac with Apple Silicon, macOS 11 or later;
 signed and notarised: `chmod +x` it and run it from Terminal). It takes its IQ
 from an UberSDR receiver (`--url`), a recording (`--input`), or radios:
-`--hpsdr`, `--ka9q`, `--kiwi` and `--driver`, any number of them and of any
+`--hpsdr`, `--ka9q`, `--kiwi`, `--hl2` and `--driver`, any number of them and of any
 kinds together, each with bands of its own (a KiwiSDR for 80 m beside a
 radiod for 40 m; no band on two radios), and beside an UberSDR receiver too
 (`--url URL --bands 40 --kiwi kiwisdr.local --bands 80`: the options before
@@ -657,11 +729,15 @@ the first radio are the receiver's, a radio's those after it). Live, spots go to
 | HPSDR radio | `--hpsdr IP` | Linux, Windows | Hermes Lite 2, Hermes, Angelia, Orion, ANAN, Red Pitaya, UberSDR's HPSDR bridge | one of the radio's receivers per band, iq48–iq384; on Windows, shared with CWSL tools with `--cwsl` | `--hpsdr 192.168.1.50 --mode iq192 --bands 80,40,30,20` |
 | ka9q-radio | `--ka9q STATUS` | Linux (radiod's host, or the same LAN) | whatever radiod's front end is: RX888, Airspy, Airspy HF+, SDRplay, HackRF, RTL-SDR, FUNcube... | one radiod channel per band, iq48–iq384, made beside its others | `--ka9q hf-status.local --bands all` |
 | KiwiSDR running [kiwi-offload](https://github.com/madpsy/kiwi-offload/) | `--kiwi HOST` | Linux, Windows, macOS | a KiwiSDR 1 or 2 running kiwi-offload, which replaces its stock firmware and software (a stock KiwiSDR cannot be used) | one of its wideband receivers per band, each slice as wide as the band (8–14 bits), resampled to a multiple of 12 kHz | `--kiwi kiwisdr.local --bands all` |
+| SDRplay RSP | `--sdrplay SERIAL` | Linux, Windows, macOS (with the SDRplay API or OpenRSP installed; in the Docker image) | RSP1, RSP1A, RSP1B, RSP2, RSPduo (each tuner a radio), RSPdx, RSPdx-R2 | one window of the RSP (1.4 MHz for one band; 4.8 MHz at 14 bits or 6.5 MHz at 12 for several), each band cut out of it as a stream of its own; the skimmer's own AGC | `--sdrplay 1A0001 --bands 30,20` |
+| Airspy HF+ | `--airspyhf SERIAL` | Linux, Windows, macOS (its library built in; on Windows, WinUSB) | HF+ Dual Port, HF+ Discovery | one stream of it (up to 1180 kHz on firmware R6, 730 kHz before), one band, cut out of it as a stream of its own; its own AGC | `--airspyhf any --bands 20` |
+| RTL-SDR | `--rtlsdr SERIAL` | Linux, Windows, macOS (its driver built in; on Windows, WinUSB, which `--rtlsdr-driver install` puts on it) | RTL-SDR Blog V4 and V4L (HF by their upconverter), V3 and other R820T dongles (HF by direct sampling); other RTL2832U dongles above 24 MHz (6 m) | one 2.4 MS/s stream of it (1.92 MHz used), one band, cut out of it as a stream of its own; the skimmer's own AGC | `--rtlsdr any --bands 20` |
+| Hermes Lite 2 on hermeslite2's [kiwi-offload gateware](https://github.com/madpsy/hermeslite2/) | `--hl2 IP` | Linux, Windows, macOS | a Hermes Lite 2 flashed with `hl2b5up_ko.rbf` (15 receivers; on its stock gateware use `--hpsdr`) | one of its 15 receivers per band, each as wide as what is skimmed there, at 16 bits, resampled to a multiple of 12 kHz; its own AGC; a 10 MHz reference in, 10 or 76.8 MHz out | `--hl2 192.168.1.50 --bands all` |
 | Skimmer Server driver | `--driver DLL` | Windows | any radio CW Skimmer Server drives (QS1R, HermesIntf radios, ...) | one of the radio's receivers per band, iq48–iq192; shared with CWSL tools | `--driver C:\Radios\Qs1rIntf.dll --bands 40,30,20` |
 | Recording | `--input FILE` | Linux, Windows, macOS | raw IQ as `--record` writes it | one stream | `--input 40m.cf32 --rate 96000 --freq 7020000` |
 
 A radio that cannot be reached as the skimmer starts (`--hpsdr`, `--ka9q`,
-`--kiwi` or `--driver`: off, not up yet, its address wrong, another program
+`--kiwi`, `--hl2`, `--sdrplay`, `--airspyhf`, `--rtlsdr` or `--driver`: off, not up yet, its address wrong, another program
 using it) does not stop it: it is tried again every 5 s until it answers, and
 the skimmer then starts as usual. Meanwhile the log says which radio and why
 (again once a minute), and the web page, on its usual port, says so too, with
@@ -689,7 +765,14 @@ wizard, in this order:
    address, or name a ka9q-radio `radiod`, a KiwiSDR running
    [kiwi-offload](https://github.com/madpsy/kiwi-offload/) (which replaces its
    stock firmware and software; `kiwisdr.local` to start with, asked at once
-   what it is) or a recording.
+   what it is), a Hermes Lite 2 on the kiwi-offload gateware (its address,
+   **Test**, and its clock: its own crystal or a 10 or 76.8 MHz reference on
+   CL1, and CL2's output off, 10 or 76.8 MHz), an SDRplay RSP (the SDRplay API checked layer by layer, each
+   RSP a card: its tuners, its antenna input, **Test** to stream from it for
+   two seconds and say the level), an Airspy HF+ (likewise: each HF+ a card,
+   its firmware and widest band, **Test**), an RTL-SDR (likewise: each dongle
+   a card, its tuner and how it reaches HF, its bias tee, **Test**; on
+   Windows, **Install the driver** when WinUSB is not on it) or a recording.
    On Windows, a
    radio's CW Skimmer Server driver (DLL): the DLLs in this program's
    folder and Skimmer Server's are listed, each checked to be a Skimmer
@@ -959,6 +1042,241 @@ ubersdr-skimmer-macos-aarch64 --kiwi kiwisdr.local --bands all --kiwi-width skim
   rates, and what the Kiwi's links carry.
 - If the stream stops (the Kiwi restarted, the network down), it is started
   again after 1 s, then twice as long each time up to 30 s.
+
+### From a Hermes Lite 2 on the kiwi-offload gateware (`--hl2`)
+
+> **The HL2 must be running hermeslite2's kiwi-offload gateware**
+> ([github.com/madpsy/hermeslite2](https://github.com/madpsy/hermeslite2/),
+> `firmware/hl2b5up_ko.rbf`; `hl2tool flash --latest` puts it on). On its
+> stock gateware a Hermes Lite 2 is an HPSDR radio: skim it with `--hpsdr`.
+
+The kiwi-offload gateware gives the HL2 15 receivers, each a slice of HF up
+to 614 kHz wide at any rate from 38.4 to 768 kS/s, at 16 bits. The skimmer
+drives the radio itself, with nothing else running: one receiver per band,
+each as wide as what is skimmed there (its CW segment, its digital dials),
+so every band from 160 to 10 m is skimmed at once, in about 49 Mbit/s.
+
+```
+ubersdr-skimmer-linux-x86_64 --hl2 192.168.1.50 --bands all --call M9PSY
+ubersdr-skimmer-linux-aarch64 --hl2 192.168.1.50 --bands 80,40,20 --hl2-lna 30 --call M9PSY
+ubersdr-skimmer-macos-aarch64 --hl2 192.168.1.50 --bands all --hl2-ref-in 10m --call M9PSY
+ubersdr-skimmer-linux-x86_64 --hl2 192.168.1.50 --bands 80,40,20 --hl2-filter hpf --call M9PSY
+```
+
+- `IP` is the radio's address, or `IP:PORT` for one not on port 1024. It is
+  asked what it is first (nothing changes): one not on the kiwi-offload
+  gateware is refused, saying so; one streaming to another program is waited
+  for (the radio stops a stream by itself some 4 s after the program that
+  started it goes, so a skimmer restarted at once waits a few seconds).
+- 10 m's receiver ends at 28.305 MHz (its CW, digital and beacons; no beacon
+  is listed above 28.305), so it fits 384 kS/s. 6 m is beyond the HL2 (it
+  receives to 38.4 MHz).
+- The LNA is set by the skimmer's own AGC, from the ADC's peaks and clipped
+  samples, which the radio sends with every datagram: it runs the HL2 hot,
+  as it is meant to be run, raising the gain straight to where the loudest
+  moments of the last 10 s reach just under full scale, cutting it on
+  clipping (a few clipped moments in 10 s are allowed; static crashes on a
+  quiet band are not chased), holding a ceiling under a gain that clipped.
+  Each change is taken back out of the samples, so levels and SNRs hold
+  across it. `--hl2-lna DB` (-12 to 48) fixes the gain instead.
+- Its ADC clock is the radio's crystal, a few ppm off (`--freq-calibration`,
+  `--auto-calibrate`), or a reference on CL1: `--hl2-ref-in 10m` (a GPSDO's
+  10 MHz) or `76.8m` (another HL2's CL2). `--hl2-ref-out 10m|76.8m` puts
+  one on CL2, to chain HL2s. The radio cannot say whether its clock locked,
+  so each switch is checked by the ADC's rate against this host's clock: a
+  reference that does not hold (none there, or the rate wrong) puts the
+  crystal back and is tried again after a minute, doubling to 30. At exit
+  the clock goes back to the crystal, CL2 off (`--hl2-ref-keep`: left as it
+  is). The Resources tab shows the clock's state, the LNA, the ADC's peak
+  and clipping, the radio's temperature and its clock's error against this
+  host's.
+- **The N2ADR filter board**, if one is fitted (the HL2's companion board of
+  relays and filters), is set by the skimmer: see below. Without one,
+  nothing changes.
+- The radio's UDP has no checksum. Each datagram is checked as it comes (its
+  length, its word count, each group's padding and fields); one changed on
+  the way (a faulty network adapter, a dock's) is dropped, counted and said
+  once a minute, and the receivers pick up again within 50 ms (the next
+  SYNC group).
+- With `--web`, the Radio tab is a receiver of its own, on while a page has
+  the tab open.
+- If the stream stops (the radio restarted, the network down), it is started
+  again after 1 s, then twice as long each time up to 30 s.
+
+#### The N2ADR filter board (`--hl2-filter`)
+
+The N2ADR filter board has seven relays. One switches in a **high-pass
+filter** that cuts below about 3 MHz: the medium-wave broadcast stations,
+which are often the strongest signals an HF antenna picks up, and 160 m. With
+them gone, the AGC can run the LNA hotter, so weak signals on the bands above
+come up out of the radio's own noise. The other six switch in **low-pass
+filters**, each cutting everything above its bands (160 m, 80 m, 60/40 m,
+30/20 m, 17/15 m, 12/10 m). With no relay on, everything goes straight
+through.
+
+**By default (`auto`) the skimmer chooses them from the bands it skims**: the
+high-pass filter when nothing below 80 m is skimmed, and the lowest low-pass
+filter that still passes the highest band skimmed, so nothing skimmed is cut.
+
+| Skimming | `auto` switches in | |
+|---|---|---|
+| 160 to 10 m (`--bands all`) | LPF 12/10 m | only what is above 29.7 MHz is cut; medium wave stays, as 160 m needs it |
+| 80 to 10 m | LPF 12/10 m + HPF | medium wave and 160 m cut |
+| 40 to 20 m | LPF 30/20 m + HPF | also everything above 14.35 MHz |
+| 20 m alone | LPF 30/20 m + HPF | |
+| 160 m alone | LPF 160 m | everything above 2 MHz |
+
+`--hl2-filter` sets them instead:
+
+| `--hl2-filter` | Relays | What it does |
+|---|---|---|
+| `auto` (the default) | chosen from the bands | as above |
+| `none` | none | everything through, as with no board |
+| `hpf` | high-pass | medium wave and 160 m cut, nothing else |
+| `lpf160`, `lpf80`, `lpf60` (= `lpf40`), `lpf30` (= `lpf20`), `lpf17` (= `lpf15`), `lpf12` (= `lpf10`) | that low-pass filter | everything above that band cut |
+| `160m`, `80m`, `60m`, `40m`, `30m`, `20m`, `17m`, `15m`, `12m`, `10m` | the band's low-pass filter, and the high-pass from 80 m up | the usual setting for that one band |
+| `lpf40+hpf`, `0x44`, ... | as named | names, and numbers 0-0x7f (one bit a relay: 0x01 LPF 160 m ... 0x20 LPF 12/10 m, 0x40 HPF), joined by `+` |
+
+The relays are set as the stream starts (and again after it restarts: the
+radio may have been powered off) and read back from the board, and read again
+every minute and set again if something else has changed them. With no board
+fitted, the skimmer says so once (`no filter board`) and carries on. The
+Resources tab shows what is switched in. The Radio tab's receiver can be tuned
+anywhere, but the filters are chosen for the bands skimmed: tuned outside them,
+it may hear little.
+
+### From an SDRplay RSP (`--sdrplay`)
+
+> **The SDRplay API must be installed**: SDRplay's own, 3.15 or later
+> ([sdrplay.com/api](https://www.sdrplay.com/api/)), or
+> [OpenRSP](https://openrsp.dev)'s, a drop-in for it. The Docker image has
+> OpenRSP's ([An SDRplay RSP in Docker](#an-sdrplay-rsp-in-docker)).
+> `ubersdr-skimmer --sdrplay-check` checks each layer (the RSP on USB, the
+> API, its service, the RSPs it lists) and streams from each RSP for a
+> moment, saying how to fix what is missing.
+
+The RSP takes in one window of spectrum at a time, and every band given to
+it must lie in that window: one band at 14 bits in 1.4 MHz, or several in
+4.8 MHz at 14 bits (6 MS/s) or 6.5 MHz at 12 (8 MS/s), never fewer bits.
+Each band is cut out of the window as a stream of its own, as wide as what is
+skimmed there. Bands that no window holds are refused at the start, saying
+the groups that one does: at 14 bits 160+80+60 m, 80+60+40 m, 40+30 m,
+30+20 m, 20+17 m, 17+15 m, 15+12 m, 12+10 m; at 12 bits 160+80+60+40 m and
+60+40+30 m too. More bands need more RSPs (or an RSPduo's other tuner).
+
+```
+ubersdr-skimmer-linux-x86_64 --sdrplay 1A0001 --bands 30,20 --call M9PSY
+ubersdr-skimmer-linux-x86_64 --sdrplay any --bands 160,80,60 --sdrplay-antenna B --call M9PSY
+ubersdr-skimmer-macos-aarch64 --sdrplay 223408D934:1 --bands 40 --sdrplay-antenna hiz --sdrplay 223408D934:2 --bands 20 --call M9PSY
+```
+
+- `SERIAL` is the RSP's serial number (`--sdrplay-check` lists them), or
+  `any` for the only one plugged in. An RSPduo's tuner is `SERIAL:1` or
+  `SERIAL:2`. Both tuners given, each with bands of its own, run it in its
+  dual-tuner mode, where each tuner has 1.4 MHz: one band each. One tuner
+  alone has the whole window.
+- `--sdrplay-antenna` picks the input: `A` (the default), `B`, `C` or `hiz`,
+  as the model has them (RSP2: A, B, Hi-Z; RSPduo: tuner 1 A or Hi-Z, tuner 2
+  A; RSPdx and RSPdx-R2: A, B, C).
+- The gain is the skimmer's own AGC: it keeps the ADC's level steady, by the
+  IF gain first and the LNA when that runs out, and turns it down at once on
+  an overload. Each change is taken back out of the samples, so levels and
+  SNRs hold across it. `--sdrplay-gain GR:LNA` fixes it instead (IF gain
+  reduction 20–59 dB, LNA state); `agc:LNA` keeps the LNA no lower than
+  that state.
+- Its FM broadcast and DAB notch filters are on where it has them
+  (`--no-sdrplay-notches`: off).
+- With `--web`, the Radio tab is a stream of its own, tuned anywhere in the
+  window, on while a page has the tab open.
+- An RSP unplugged, or the API's service restarted, is started again after
+  1 s, then twice as long each time up to 30 s. Another program using it is
+  waited for.
+
+### From an Airspy HF+ (`--airspyhf`)
+
+> **Nothing to install**: the skimmer has Airspy's library (libairspyhf, its
+> latest, with fixes no packaged copy has) and libusb built in. On Linux the
+> user running it must be allowed to open the HF+: the udev rule in
+> [An Airspy HF+ in Docker](#an-airspy-hf-in-docker). On Windows it needs
+> WinUSB, which Windows normally puts on it itself (else Airspy's WinUSB
+> driver, or Zadig). `ubersdr-skimmer --airspyhf-check` checks each layer
+> (the HF+ on USB, whether it may be opened, its firmware and rates) and
+> streams from each HF+ for a moment, saying how to fix what is missing.
+
+An HF+ sends one stream, at the rates its firmware offers: firmware R6
+(November 2026) up to 1475 kS/s, of which 1180 kHz is used; older firmware
+912 kS/s (730 kHz). That holds one band: more bands need more HF+s. It takes
+the slowest rate that holds the band, low IF where the firmware has it, and
+the band is cut out of the stream as a stream of its own, as wide as what is
+skimmed there. Its HF input reaches 31 MHz: no 6 m.
+
+```
+ubersdr-skimmer-linux-x86_64 --airspyhf any --bands 20 --call M9PSY
+ubersdr-skimmer-linux-x86_64 --airspyhf 3652DC2D6A7ED4BD --bands 40 --airspyhf-gain 12+preamp --call M9PSY
+```
+
+- `SERIAL` is the HF+'s serial number, 16 hex digits (`--airspyhf-check`
+  lists them), or `any` for the only one plugged in.
+- The gain is the HF+'s own AGC (`--airspyhf-gain agc`, the default;
+  `agc:low` for its low threshold), or its attenuator fixed, `0` to `48` dB
+  in 6 dB steps, with its AGC off. Add `+preamp` for its preamp, for a short
+  or quiet antenna.
+- With `--web`, the Radio tab is a stream of its own, tuned anywhere in the
+  HF+'s stream, on while a page has the tab open.
+- An HF+ unplugged, or silent, is started again after 1 s, then twice as
+  long each time up to 30 s. Samples it loses are counted, and its streams
+  started again from there.
+
+### From an RTL-SDR (`--rtlsdr`)
+
+> **Nothing to install** on Linux or macOS: the skimmer has the RTL-SDR
+> Blog's driver (librtlsdr, its latest, with the V4's HF support) and libusb
+> built in. On Linux keep the kernel's TV driver off it and let the user
+> running it open it: the two files in
+> [An RTL-SDR in Docker](#an-rtl-sdr-in-docker). On Windows it needs WinUSB
+> on it: `ubersdr-skimmer --rtlsdr-driver install` puts it there (as Zadig
+> would; Windows asks for an administrator's permission), or the setup
+> wizard's **Install the driver**. `ubersdr-skimmer --rtlsdr-check` checks
+> each layer (the dongle on USB, its driver, whether it may be opened, its
+> tuner) and streams from each dongle for a moment, saying how to fix what is
+> missing.
+
+A dongle sends one 2.4 MS/s stream at 8 bits, of which 1.92 MHz is used: one
+band, cut out of it as a stream of its own; more bands need more dongles.
+Its DC spike is put 30 kHz below the band. For HF it needs an **RTL-SDR
+Blog V4** (or V4L), whose upconverter brings HF in with the tuner's gain
+control as on any band; an RTL-SDR Blog V3 (or any R820T dongle) reaches HF
+by direct sampling, with no gain control and less sensitivity; other dongles
+reach 6 m only.
+
+```
+ubersdr-skimmer-linux-x86_64 --rtlsdr any --bands 20 --call M9PSY
+ubersdr-skimmer-linux-x86_64 --rtlsdr 00000001 --bands 40 --rtlsdr-bias-tee --call M9PSY
+ubersdr-skimmer-windows-x86_64.exe --rtlsdr-driver install
+```
+
+- `SERIAL` is the serial number it was given (`--rtlsdr-check` lists them),
+  or `any` for the only one plugged in. Dongles leave the factory with the
+  same one (`00000001`): with two, give one its own with
+  `rtl_eeprom -d 1 -s SKIM40`.
+- The gain is the skimmer's own AGC (`--rtlsdr-gain agc`, the default). An
+  8-bit dongle's best gain is where the antenna's noise just comes through
+  over its own. More gain past that point lifts the noise floor as much as the
+  signals and only costs headroom: the AGC climbs a step at a time while the
+  floor rises clearly less than the gain, stops where it rises as much (and
+  tries a step either way now and then), keeps the loudest signal 6 dB under full scale, and
+  cuts at once when samples reach the ADC's ends. Each change is found in the
+  samples and taken back out there, so the decoders see no step. Or
+  `--rtlsdr-gain DB` fixes the tuner's gain (0–50 dB, its nearest step).
+- `--rtlsdr-bias-tee` puts 4.5 V on its antenna input, for an active
+  antenna; it is switched off again when the skimmer stops.
+- With `--web`, the Radio tab is a stream of its own, tuned anywhere in the
+  dongle's stream, on while a page has the tab open.
+- A dongle unplugged, or silent, is started again after 1 s, then twice as
+  long each time up to 30 s.
+- `--rtlsdr-driver remove` takes the WinUSB package off again (and the
+  certificate it was signed with); `--rtlsdr-driver status` says whether it
+  is there, and the driver on each dongle.
 
 ### From a radio's CW Skimmer Server driver (`--driver`, Windows)
 
@@ -1307,6 +1625,22 @@ usage:
   ubersdr-skimmer --kiwi HOST --bands LIST [options] live, from a KiwiSDR running
                                                      kiwi-offload (not the stock
                                                      KiwiSDR software)
+  ubersdr-skimmer --hl2 IP --bands LIST [options]    live, from a Hermes Lite 2 on
+                                                     the kiwi-offload gateware
+  ubersdr-skimmer --sdrplay SERIAL --bands LIST [options]  live, from an SDRplay
+                                                     RSP
+  ubersdr-skimmer --sdrplay-check                    is the SDRplay API working,
+                                                     and which RSPs does it see?
+  ubersdr-skimmer --airspyhf SERIAL --bands BAND [options]  live, from an
+                                                     Airspy HF+
+  ubersdr-skimmer --airspyhf-check                   which HF+s are here, and
+                                                     can this user open them?
+  ubersdr-skimmer --rtlsdr SERIAL --bands BAND [options]  live, from an
+                                                     RTL-SDR dongle
+  ubersdr-skimmer --rtlsdr-check                     which RTL-SDRs are here,
+                                                     and can this user open them?
+  ubersdr-skimmer --rtlsdr-driver install            Windows: put WinUSB on
+                                                     the RTL-SDRs (as Zadig)
   ubersdr-skimmer --input FILE --rate HZ --freq HZ [options]  offline, from raw IQ
   ubersdr-skimmer [--config FILE]                    the settings from a config
                                                      file (no arguments: the default
@@ -1474,6 +1808,137 @@ input:
   --kiwi-data D      how the Kiwi's stream comes: udp (default), or tcp, on
                      the connection to kbridge, through a tunnel or a network
                      that carries no UDP
+  --hl2 IP           a Hermes Lite 2 running hermeslite2's kiwi-offload
+                     gateware (https://github.com/madpsy/hermeslite2/,
+                     hl2b5up_ko.rbf: 15 receivers; on the stock gateware, use
+                     --hpsdr), driven by this program itself, no relay: IP, or
+                     IP:PORT (1024). One of its receivers per band of --bands
+                     (to 38.4 MHz), each as wide as what is skimmed there
+                     (CW, the digital dials; 10 m to 28.305 MHz), at 16 bits,
+                     or the one of --freq (as wide as --mode). Its LNA is set
+                     by its own AGC, from the ADC's peaks and clipping, its
+                     changes taken back out of the samples (--hl2-lna for a
+                     fixed gain). It streams while this program runs, and
+                     stops some 4 s after it goes. --bands, --freq and the
+                     --hl2 options after it are that radio's. A receiver to
+                     spare, with --web: a Radio tab (--radio-password,
+                     --no-radio). Radios of other kinds may be given beside
+                     it, or it beside an UberSDR receiver (--url). Not with
+                     --input
+  --hl2-lna DB       its LNA at a fixed gain, -12 to 48 dB: no AGC
+  --hl2-ref-in R     its ADC clock's reference: crystal (default), 10m (10
+                     MHz on CL1, a GPSDO's) or 76.8m (another HL2's CL2 on
+                     CL1). Each switch is checked by the ADC's rate against
+                     this host's clock; one that does not hold goes back to
+                     the crystal and is tried again after a minute, doubling
+                     to 30
+  --hl2-ref-out O    its CL2 output: off (default), 10m or 76.8m (to another
+                     HL2's CL1), from its clock
+  --hl2-ref-keep     leave its clock chip as it is when this program stops
+                     (by default: back to the crystal, CL2 off). Left on
+                     CL1's reference, nothing watches it: if the reference
+                     goes, the HL2 drops to a 69.6 MHz clock until it is
+                     powered off and on
+  --hl2-filter F     an N2ADR filter board's relays, if one is fitted: auto
+                     (default: from the bands skimmed, the high-pass filter
+                     when nothing below 80 m is, and the lowest low-pass
+                     filter that passes the highest band), none (all
+                     bypassed), hpf (the high-pass filter: cuts medium wave
+                     and 160 m), lpf160, lpf80, lpf60, lpf30, lpf17, lpf12
+                     (a low-pass filter: cuts above that band), a band (160m
+                     to 10m: its usual setting) or 0-0x7f, joined by +. With
+                     no board there it says so and carries on
+  --sdrplay RSP      an SDRplay RSP (RSP1, RSP1A, RSP1B, RSP2, RSPduo, RSPdx,
+                     RSPdx-R2), through the SDRplay API installed on this
+                     computer: SDRplay's own (3.15 or newer) or OpenRSP's
+                     (openrsp.dev; the Docker image has it). RSP: its serial
+                     (--sdrplay-check lists them), or any for the only one
+                     there is; an RSPduo's tuner as SERIAL:1 or SERIAL:2 (both
+                     named, its dual-tuner mode). Its bands of --bands are
+                     skimmed from one window of it: one band at 14 bits (low
+                     IF, 1.4 MHz), bands within 4.8 MHz at 14 bits, or within
+                     6.5 MHz at 12 bits (never 10 or 8); bands that fit none
+                     are refused, saying the groups that do (160+80+60 m,
+                     80+60+40 m, 40+30 m, 30+20 m, 20+17 m, 17+15 m, 15+12 m,
+                     12+10 m at 14 bits; 160-40 m, 60-30 m at 12). In
+                     dual-tuner mode each tuner skims one band. Its gain:
+                     --sdrplay-gain. --bands, --freq and the --sdrplay
+                     options after it are that radio's. A Radio tab within its
+                     window, with --web (--radio-password, --no-radio). Not
+                     with --input
+  --sdrplay-antenna A  its antenna input: A, B or hiz on an RSP2; A or hiz on
+                     an RSPduo's tuner 1 (A is its 50 ohm input; tuner 2 has
+                     A only); A, B or C on an RSPdx. Default A
+  --sdrplay-gain G   agc (default): the skimmer's AGC, the IF gain first, the
+                     LNA stepped down when that is not enough and back after
+                     10 quiet minutes; agc:LNA to start its LNA at that state
+                     (and keep it no lower); or
+                     GR:LNA, both fixed (IF gain reduction 20-59 dB, LNA state
+                     0-27). Its gain changes are taken back out of the samples
+  --no-sdrplay-notches  its FM and DAB notch filters off (on by default)
+  --sdrplay-check    check, step by step, that the SDRplay API works: the RSPs
+                     on USB, the API's library and version, its service, the
+                     RSPs it lists, and 2 s of each one's samples; each step
+                     that fails says what to do. Then exits
+  --airspyhf HF      an Airspy HF+ (HF+ Dual Port, HF+ Discovery), through the
+                     libairspyhf built into this program (no driver to
+                     install; on Windows it needs WinUSB, which Windows
+                     usually puts on it itself). HF: its serial, 16 hex
+                     digits (--airspyhf-check lists them), or any for the only
+                     one there is. Its band of --bands is skimmed from one
+                     stream of it: firmware R6 gives 1475 kS/s, of which 1180
+                     kHz is used, older firmware 912 kS/s (730 kHz): one band
+                     each HF+ (to 31 MHz: its HF input, no 6 m). Its gain:
+                     --airspyhf-gain. --bands, --freq and --airspyhf-gain
+                     after it are that radio's. A Radio tab within its stream,
+                     with --web (--radio-password, --no-radio). Not with
+                     --input
+  --airspyhf-gain G  agc (default): its own AGC; agc:low, its AGC at its low
+                     threshold (for a quiet antenna); or ATT, its attenuator
+                     fixed (0-48 dB, in 6 dB steps) and the AGC off. Each
+                     +preamp for its LNA (agc+preamp, 12+preamp): for a short
+                     or quiet antenna; off by default
+  --airspyhf-check   check, step by step, that the HF+s work: on USB, the
+                     library's list (whether this user may open each), each
+                     one's firmware and rates, and 2 s of each one's samples;
+                     each step that fails says what to do. Then exits
+  --rtlsdr SERIAL    an RTL-SDR dongle, through RTL-SDR Blog's librtlsdr built
+                     into this program (no driver to install; on Windows it
+                     needs WinUSB: --rtlsdr-driver). SERIAL: as the dongle
+                     says it (--rtlsdr-check lists them; an RTL-SDR Blog V4's
+                     is 00000001 unless changed), or any for the only one
+                     there is. HF: the RTL-SDR Blog V4 and V4L through their
+                     upconverter; a V3 and other R820T dongles by direct
+                     sampling (below 24 MHz, no gain control); others 6 m
+                     only. Its band of --bands is skimmed from one 2.4 MS/s
+                     stream of it (1.92 MHz used): one band each dongle. Its
+                     ADC is 8 bits. Its gain: --rtlsdr-gain. --bands, --freq,
+                     --rtlsdr-gain and --rtlsdr-bias-tee after it are that
+                     radio's. A Radio tab within its stream, with --web
+                     (--radio-password, --no-radio). Not with --input
+  --rtlsdr-gain G    agc (default): the skimmer's AGC, which raises the
+                     tuner's gain only while that lowers the noise floor's
+                     share of what it hears (stopping where the antenna's
+                     noise comes through), keeps the loudest signals 6 dB
+                     under full scale, and takes each change back out of the
+                     samples; or DB, the tuner's gain fixed (0-50, its nearest
+                     step)
+  --rtlsdr-bias-tee  4.5 V on its antenna input, for an active antenna or a
+                     preamp (RTL-SDR Blog V3, V4); off by default
+  --rtlsdr-check     check, step by step, that the RTL-SDRs work: on USB (on
+                     Windows, WinUSB on it), the library's list (whether this
+                     user may open each), each one's tuner, and 2 s of each
+                     one's samples; each step that fails says what to do.
+                     Then exits
+  --rtlsdr-driver install|remove|status
+                     Windows: put Windows' own WinUSB driver on each RTL-SDR
+                     (its interface 0, as Zadig does), take it off again, or
+                     say whether it is there. The package is an INF of ours
+                     and a catalog signed on this PC with a certificate made
+                     for it, whose private key is deleted at once. Needs an
+                     administrator: run as anyone else, Windows asks. RTL-SDRs
+                     plugged in now get it (over any driver they have), others
+                     when plugged in. Then exits (3: Windows wants a restart)
   --input FILE       raw interleaved IQ ('-' for stdin); FILE,FILE,... (with
                      --freq HZ,HZ,...) the receivers of one radio, recorded
                      together (--record's FILE-KHZ files), read side by side

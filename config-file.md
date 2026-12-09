@@ -151,7 +151,8 @@ needed for a live run (and `source` only because a live run needs one).
 - `"ubersdr"`: an UberSDR receiver (`--url`).
 - `"input"`: a file of raw IQ (`--input`), offline.
 - `"radios"`: an array of radios, each one an HPSDR radio, a ka9q-radio
-  radiod, a KiwiSDR running kiwi-offload, or (Windows) a radio through its
+  radiod, a KiwiSDR running kiwi-offload, a Hermes Lite 2 on the
+  kiwi-offload gateware, an SDRplay RSP, an Airspy HF+, an RTL-SDR, or (Windows) a radio through its
   Skimmer Server driver. Each is an
   object with `"kind"` saying which, and only the keys that kind takes.
   Radios of different kinds may be given together (a KiwiSDR for 80 m
@@ -221,10 +222,10 @@ Every radio, of any kind:
 
 | Key | Type | Option | |
 |---|---|---|---|
-| `kind` | enum `hpsdr` `ka9q` `kiwi` `driver` | `--hpsdr`, `--ka9q`, `--kiwi`, `--driver` | which kind of radio (required) |
+| `kind` | enum `hpsdr` `ka9q` `kiwi` `hl2` `sdrplay` `airspyhf` `rtlsdr` `driver` | `--hpsdr`, `--ka9q`, `--kiwi`, `--hl2`, `--sdrplay`, `--airspyhf`, `--rtlsdr`, `--driver` | which kind of radio (required) |
 | `bands` | bands | `--bands` after the radio | its bands (no band on two radios); `"10:cw"` and the like one segment alone, as the receiver's |
 | `freq_hz` | number | `--freq` after the radio | one receiver at this centre instead |
-| `mode` | enum `iq48` `iq96` `iq192` `iq384` | `--mode` after the radio | its receivers' width (a driver: no iq384; a Kiwi: only a `freq_hz` slice's) |
+| `mode` | enum `iq48` `iq96` `iq192` `iq384` | `--mode` after the radio | its receivers' width (a driver: no iq384; a Kiwi, an HL2 or an RSP: only a `freq_hz` stream's) |
 | `freq_calibration` | number or string | `--freq-calibration` after the radio | its own calibration |
 | `freq_calibration_since` | string | `--freq-calibration-since` after the radio | when it was put in use (UTC): written with it when it changes while running |
 | `auto_calibrate` | bool | `--auto-calibrate` after the radio | with RBN, this radio's calibration by SM7IUN's daily skew (any number of radios; `radio_defaults`' for every radio) |
@@ -273,6 +274,66 @@ stock firmware and software; a stock KiwiSDR cannot be used):
 | `region` | enum `auto` `1` `2` `3` | `--kiwi-region` | the IARU region whose band edges the slices take (default: by `station.locator`) |
 | `data` | enum `udp` `tcp` | `--kiwi-data` | how the stream comes: over UDP (default), or on the TCP connection (a tunnel, a network without UDP) |
 | `radio_tab` | bool | `--no-radio` when `false` | a Radio tab on a slice of its own |
+| `radio_password` | string | `--radio-password` | |
+
+`kind: "hl2"` adds (the Hermes Lite 2 must be running hermeslite2's
+kiwi-offload gateware, `hl2b5up_ko.rbf`, with its 15 receivers; on the stock
+gateware it is an `hpsdr` radio). Each band is one receiver, as wide as what
+is skimmed there, at 16 bits:
+
+| Key | Type | Option | |
+|---|---|---|---|
+| `host` | string | `--hl2` | its IP, or `IP:PORT` (port 1024) (required) |
+| `lna_db` | int -12-48 | `--hl2-lna` | a fixed LNA gain (default: its AGC) |
+| `reference.in` | enum `crystal` `10m` `76.8m` | `--hl2-ref-in` | its ADC clock's reference: the crystal (default), 10 MHz on CL1, or another HL2's 76.8 MHz on CL1 |
+| `reference.out` | enum `off` `10m` `76.8m` | `--hl2-ref-out` | its CL2 output (default off) |
+| `reference.keep` | bool | `--hl2-ref-keep` | its clock chip left as it is at exit (default: back to the crystal) |
+| `filter` | string | `--hl2-filter` | an N2ADR filter board's relays: `auto` (default: chosen from the bands skimmed), `none`, `hpf`, `lpf160` ... `lpf10`, a band (`160m` ... `10m`) or 0-0x7f, joined by `+` (see the README) |
+| `radio_tab` | bool | `--no-radio` when `false` | a Radio tab on a receiver of its own |
+| `radio_password` | string | `--radio-password` | |
+
+`kind: "sdrplay"` adds (the SDRplay API must be installed: SDRplay's own,
+3.15 or later, or OpenRSP's; the Docker image has OpenRSP's). The RSP takes
+in one window, 1.4 MHz wide for one band, 4.8 MHz (14 bits) or 6.5 MHz (12
+bits) for several, and each band is cut out of it as a stream of its own.
+Bands that no one window holds are refused at the start, saying the groups
+that do (160+80+60 m, 30+20 m, 17+15 m, ...). An RSPduo's two tuners are two
+radios, `"SERIAL:1"` and `"SERIAL:2"`, each with bands of its own (one band
+each, as its dual-tuner mode has 1.4 MHz a tuner):
+
+| Key | Type | Option | |
+|---|---|---|---|
+| `rsp` | string | `--sdrplay` | its serial number, or `any` (the only one there is); an RSPduo's tuner as `SERIAL:1` or `SERIAL:2` (required) |
+| `antenna` | enum `A` `B` `C` `hiz` | `--sdrplay-antenna` | its input (default A): an RSP2's A, B or Hi-Z; an RSPduo's tuner 1 A or Hi-Z; an RSPdx's A, B or C |
+| `gain` | string | `--sdrplay-gain` | `agc` (default), `agc:LNA` (the AGC, the LNA no lower than that state), or `GR:LNA` fixed (IF gain reduction 20-59 dB, LNA state) |
+| `notches` | bool | `--no-sdrplay-notches` when `false` | its FM broadcast and DAB notch filters, where it has them (default true) |
+| `radio_tab` | bool | `--no-radio` when `false` | a Radio tab on a stream of its own, anywhere in its window |
+| `radio_password` | string | `--radio-password` | |
+
+`kind: "airspyhf"` adds (its library is built in: nothing to install). An
+HF+ sends one stream, up to 1180 kHz wide on firmware R6 (730 kHz on older
+firmware): one band, cut out of it as a stream of its own; to 31 MHz, so
+never 6 m. More bands than one stream holds are refused at the start:
+
+| Key | Type | Option | |
+|---|---|---|---|
+| `serial` | string | `--airspyhf` | its serial number, 16 hex digits, or `any` (the only one there is) (required) |
+| `gain` | string | `--airspyhf-gain` | `agc` (default), `agc:low` (its AGC at its low threshold), or `ATT` fixed (its attenuator, 0-48 dB in 6 dB steps, AGC off); each `+preamp` or not, e.g. `12+preamp` |
+| `radio_tab` | bool | `--no-radio` when `false` | a Radio tab on a stream of its own, anywhere in its stream |
+| `radio_password` | string | `--radio-password` | |
+
+`kind: "rtlsdr"` adds (its driver is built in; on Windows it needs WinUSB,
+`--rtlsdr-driver install`). A dongle sends one 2.4 MS/s stream, 1.92 MHz of
+it used: one band, cut out of it as a stream of its own. HF needs an
+RTL-SDR Blog V4 (a V3 reaches it by direct sampling); 6 m any dongle. More
+bands than one stream holds are refused at the start:
+
+| Key | Type | Option | |
+|---|---|---|---|
+| `serial` | string | `--rtlsdr` | its serial number, as `--rtlsdr-check` lists it, or `any` (the only one there is) (required) |
+| `gain` | string | `--rtlsdr-gain` | `agc` (default: the skimmer's AGC), or the tuner's gain fixed, `"0"` to `"50"` dB |
+| `bias_tee` | bool | `--rtlsdr-bias-tee` | 4.5 V on its antenna input, for an active antenna (default false) |
+| `radio_tab` | bool | `--no-radio` when `false` | a Radio tab on a stream of its own, anywhere in its stream |
 | `radio_password` | string | `--radio-password` | |
 
 `kind: "driver"` (Windows only) adds:
@@ -714,6 +775,103 @@ Region 1's edges (by the locator) at 14 bits take about 79 of the Kiwi's
 87 Mbit/s; region 2's would not fit, and the start would say that 12 bits
 or `"width": "skimmed"` does.
 
+### A Hermes Lite 2 on a GPSDO's 10 MHz
+
+The HL2 must be running hermeslite2's kiwi-offload gateware
+(`hl2b5up_ko.rbf`). Every band from 160 to 10 m, one receiver each, its
+clock from the 10 MHz on CL1, passed on to another HL2 as 76.8 MHz on CL2:
+
+```json
+{
+  "version": 1,
+  "station": { "call": "MM9PSY", "locator": "IO86ha" },
+  "source": {
+    "radios": [
+      { "kind": "hl2", "host": "192.168.9.75", "bands": "all",
+        "reference": { "in": "10m", "out": "76.8m" } }
+    ]
+  }
+}
+```
+
+About 49 Mbit/s. A reference that does not hold (none on CL1, or the ADC's
+rate wrong) puts its clock back on the crystal and is tried again after a
+minute, doubling to 30.
+
+### An SDRplay RSP, and an RSPduo's two tuners
+
+One RSP1A skimming 30 and 20 m (one window at 14 bits), on the skimmer's
+own AGC:
+
+```json
+{
+  "version": 1,
+  "station": { "call": "MM9PSY", "locator": "IO86ha" },
+  "source": {
+    "radios": [
+      { "kind": "sdrplay", "rsp": "1A0001", "bands": ["30", "20"] }
+    ]
+  }
+}
+```
+
+An RSPduo, 40 m on tuner 1's Hi-Z input and 20 m on tuner 2:
+
+```json
+{
+  "version": 1,
+  "station": { "call": "MM9PSY", "locator": "IO86ha" },
+  "source": {
+    "radios": [
+      { "kind": "sdrplay", "rsp": "223408D934:1", "bands": ["40"], "antenna": "hiz" },
+      { "kind": "sdrplay", "rsp": "223408D934:2", "bands": ["20"] }
+    ]
+  }
+}
+```
+
+`ubersdr-skimmer --sdrplay-check` says whether the API, its service and
+the RSPs are all there, and streams each for a moment.
+
+### An Airspy HF+
+
+One HF+ on 20 m, its attenuator at 6 dB and its preamp on:
+
+```json
+{
+  "version": 1,
+  "station": { "call": "MM9PSY", "locator": "IO86ha" },
+  "source": {
+    "radios": [
+      { "kind": "airspyhf", "serial": "3652DC2D6A7ED4BD", "bands": ["20"], "gain": "6+preamp" }
+    ]
+  }
+}
+```
+
+`ubersdr-skimmer --airspyhf-check` says whether each HF+ is on USB, may be
+opened, and its firmware and rates, and streams each for a moment.
+
+### An RTL-SDR
+
+An RTL-SDR Blog V4 on 20 m, powering an active antenna:
+
+```json
+{
+  "version": 1,
+  "station": { "call": "MM9PSY", "locator": "IO86ha" },
+  "source": {
+    "radios": [
+      { "kind": "rtlsdr", "serial": "any", "bands": ["20"], "bias_tee": true }
+    ]
+  }
+}
+```
+
+`ubersdr-skimmer --rtlsdr-check` says whether each dongle is on USB (on
+Windows, with WinUSB on it), may be opened, and its tuner, and streams each
+for a moment.
+
 ### A recording, offline
 
 ```json
@@ -824,7 +982,41 @@ setup wizard.
    load (with why, at its key), and fits the bands to the receivers as a
    start does. IQ modes go to iq192, Skimmer Server's widest. A radio not
    connected shows only at the start.
-3. **Bands**, 6 m; per radio with several (no band on two).
+   An **SDRplay RSP** is looked for at once: the skimmer's SDRplay check, its
+   layers (the RSP on USB, the SDRplay API, its service, the RSPs it lists)
+   shown with what fixes one that fails. Each RSP is a card: an RSPduo's
+   tuners free or not, and **Use** (not used, tuner 1, tuner 2, or both:
+   two radios, one band each; the only RSP found, free, is used at once,
+   on 30 and 20 m); its antenna input where it has more than one;
+   **Test** streams from it for two seconds, where its bands are, and says
+   the level (a very quiet one asks whether the antenna is on that input).
+   One this run skims with shows as such, and is not tested.
+   A **Hermes Lite 2** (kiwi-offload gateware): its address, **Test** (its
+   discovery: nothing on the radio changes), and its **Clock**: the
+   reference (its crystal, 10 MHz on CL1, or another HL2's 76.8 MHz on CL1),
+   CL2's output (off, 10 or 76.8 MHz), and whether the clock is left as it
+   is when the skimmer stops (`reference.in`, `reference.out`,
+   `reference.keep`); and its **Filter board**, for an N2ADR board if one is
+   fitted: automatic (the default, picked from the bands, the step saying what
+   it switches in for the bands chosen), none, or the high-pass filter only
+   (`filter`).
+   An **Airspy HF+** likewise: the skimmer's HF+ check, its layers (the HF+
+   on USB, whether this user may open it, its firmware and rates), and a
+   card for each HF+ (in use by another program or not, its firmware, the
+   widest band it holds), **Use** (the only one found, free, is used at
+   once, on 20 m) and **Test**. An **RTL-SDR** likewise: its check's layers,
+   a card for each dongle (its tuner and how it reaches HF), **Use**, its
+   **Bias tee** (`bias_tee`) and **Test**; on Windows, **Install the
+   driver** when a dongle has no WinUSB on it (Windows asks for an
+   administrator's permission).
+3. **Bands**, 6 m; per radio with several (no band on two). An HF+ has
+   one band: another clicked takes its place. An RSP's bands
+   must lie in one window of it: the bands that would not, with those
+   chosen, are greyed, and one clicked changes to a window that holds it
+   (said); the window planned is said (its edges and bits), or why none
+   holds the bands; and the groups one window holds are offered, each a
+   click. A decoder's bands, with only RSPs, are theirs: a band no RSP
+   skims cannot be added to one.
 4. **Decoders:** CW, RTTY, JTTY; FT8, FT4, FT2, JS8, WSPR off, on the skimmed
    bands, every band or chosen ones; WSPR's modes.
 5. **Station**, filled in from the receiver chosen if asked.
