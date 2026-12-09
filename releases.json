@@ -1,6 +1,24 @@
 {
  "releases": [
   {
+   "version": "v2026.12.09",
+   "date": "2026-12-09",
+   "new": [
+    "Hermes Lite 2 on the kiwi-offload gateware (--hl2), with clock reference in and out",
+    "a Hermes Lite 2's N2ADR filter board set to suit the bands skimmed (--hl2-filter)",
+    "SDRplay RSPs (--sdrplay), several bands per RSP",
+    "Airspy HF+ (--airspyhf), one band per HF+; not yet tested on a real one",
+    "RTL-SDR dongles (--rtlsdr), one band per dongle, HF on an RTL-SDR Blog V4; on Windows, --rtlsdr-driver install adds the driver",
+    "each of these in the setup wizard, with a check (--sdrplay-check, --airspyhf-check, --rtlsdr-check) that says what is missing",
+    "the Config tab says which hardware each band uses",
+    "a band's CW in a window of its own: spots on the band's waterfall or a map, who is running where (and who is about to be spotted), the CW reader on the station pointed at, and who it is (QRZ); several bands at once, each window's station read, one heard; a station's CW reader in a small window of its own (Pop out, or Shift-click a spot), several to a band",
+    "noise reduction (NR) on what is heard, in the browser: a neural network's CW model in CW, its voice model otherwise; on by default in the CW band and reader windows, off by default for each band's Spectrum and the Radio tab"
+   ],
+   "fixed": [
+    "a radio's band wider than the UberSDR receiver's IQ mode (a KiwiSDR's 80 m) showed none of its FT8, FT4, JS8 and WSPR frequencies on the Stream tab's spectrum"
+   ]
+  },
+  {
    "version": "v2026.12.03",
    "date": "2026-12-03",
    "new": [
