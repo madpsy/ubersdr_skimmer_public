@@ -1,6 +1,13 @@
 {
  "releases": [
   {
+   "version": "v2026.12.10",
+   "date": "2026-12-10",
+   "fixed": [
+    "FT8, FT4 and JS8 spots reached PSK Reporter timed when they were decoded, a second or more into the next cycle, instead of by the cycle they were heard in"
+   ]
+  },
+  {
    "version": "v2026.12.09",
    "date": "2026-12-09",
    "new": [
