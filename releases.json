@@ -1,6 +1,18 @@
 {
  "releases": [
   {
+   "version": "v2026.12.14",
+   "date": "2026-12-14",
+   "new": [
+    "RX888 MkII (--rx888): every band from 160 m to 10 m from one radio (6 m as well at 129.6 MS/s), its firmware built in and loaded as it starts, its gain kept right by an AGC; the setup wizard finds and tests it, and on Windows puts its driver on",
+    "on Windows, the setup wizard puts WinUSB on an RTL-SDR as you choose it, and a skimmer started without WinUSB on its RTL-SDR or RX888 offers to install it on its page, then starts"
+   ],
+   "changed": [
+    "on a Raspberry Pi or other Linux ARM machine, the setup wizard leaves FT8's neural network off and warns, if you tick it, that it takes most of the CPU (with FT8 on every band a Pi 5 lost samples)",
+    "the all-modes telnet port (7303) sends RBN's own telnet lines: the mode after the call (CW, RTTY, FT8, WSPR ...), frequencies to 10 Hz, digital spots at their dial with the grid where CW's speed goes, beacons labelled; the digital spots' audio offset and WSPR's power are no longer in them"
+   ]
+  },
+  {
    "version": "v2026.12.10",
    "date": "2026-12-10",
    "fixed": [
