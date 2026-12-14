@@ -152,7 +152,7 @@ needed for a live run (and `source` only because a live run needs one).
 - `"input"`: a file of raw IQ (`--input`), offline.
 - `"radios"`: an array of radios, each one an HPSDR radio, a ka9q-radio
   radiod, a KiwiSDR running kiwi-offload, a Hermes Lite 2 on the
-  kiwi-offload gateware, an SDRplay RSP, an Airspy HF+, an RTL-SDR, or (Windows) a radio through its
+  kiwi-offload gateware, an SDRplay RSP, an Airspy HF+, an RTL-SDR, an RX888 MkII, or (Windows) a radio through its
   Skimmer Server driver. Each is an
   object with `"kind"` saying which, and only the keys that kind takes.
   Radios of different kinds may be given together (a KiwiSDR for 80 m
@@ -222,7 +222,7 @@ Every radio, of any kind:
 
 | Key | Type | Option | |
 |---|---|---|---|
-| `kind` | enum `hpsdr` `ka9q` `kiwi` `hl2` `sdrplay` `airspyhf` `rtlsdr` `driver` | `--hpsdr`, `--ka9q`, `--kiwi`, `--hl2`, `--sdrplay`, `--airspyhf`, `--rtlsdr`, `--driver` | which kind of radio (required) |
+| `kind` | enum `hpsdr` `ka9q` `kiwi` `hl2` `sdrplay` `airspyhf` `rtlsdr` `rx888` `driver` | `--hpsdr`, `--ka9q`, `--kiwi`, `--hl2`, `--sdrplay`, `--airspyhf`, `--rtlsdr`, `--rx888`, `--driver` | which kind of radio (required) |
 | `bands` | bands | `--bands` after the radio | its bands (no band on two radios); `"10:cw"` and the like one segment alone, as the receiver's |
 | `freq_hz` | number | `--freq` after the radio | one receiver at this centre instead |
 | `mode` | enum `iq48` `iq96` `iq192` `iq384` | `--mode` after the radio | its receivers' width (a driver: no iq384; a Kiwi, an HL2 or an RSP: only a `freq_hz` stream's) |
@@ -333,6 +333,24 @@ bands than one stream holds are refused at the start:
 | `serial` | string | `--rtlsdr` | its serial number, as `--rtlsdr-check` lists it, or `any` (the only one there is) (required) |
 | `gain` | string | `--rtlsdr-gain` | `agc` (default: the skimmer's AGC), or the tuner's gain fixed, `"0"` to `"50"` dB |
 | `bias_tee` | bool | `--rtlsdr-bias-tee` | 4.5 V on its antenna input, for an active antenna (default false) |
+| `radio_tab` | bool | `--no-radio` when `false` | a Radio tab on a stream of its own, anywhere in its stream |
+| `radio_password` | string | `--radio-password` | |
+
+`kind: "rx888"` adds (its driver and firmware are built in; on Windows it
+needs WinUSB, `--rx888-driver install`). Every band is cut out of its one
+stream: 0-30.4 MHz at 64.8 MS/s, to 60.9 MHz (6 m too) at 129.6. `bands`
+may be `"all"`:
+
+| Key | Type | Option | |
+|---|---|---|---|
+| `serial` | string | `--rx888` | its serial number, as `--rx888-check` lists it, or `any` (the only one there is) (required) |
+| `rate_msps` | number | `--rx888-rate` | `64.8` (default), `129.6` (with 6 m), `16.2` or `8.1` |
+| `gain` | string | `--rx888-gain` | `agc` (default: its AGC), or the VGA's gain fixed, `"-25"` to `"34"` dB |
+| `attenuation_db` | number | `--rx888-attenuation` | its attenuator, 0 to 31.5 (default 0) |
+| `bias_tee` | bool | `--rx888-bias-tee` | power on its HF input, for an active antenna (default false) |
+| `dither` | bool | `--rx888-dither` | the ADC's dither (default false) |
+| `randomiser` | bool | `--rx888-no-randomiser` when `false` | the ADC's output randomiser (default true) |
+| `firmware` | string | `--rx888-firmware` | an FX3 image of your own (default: the one built in) |
 | `radio_tab` | bool | `--no-radio` when `false` | a Radio tab on a stream of its own, anywhere in its stream |
 | `radio_password` | string | `--radio-password` | |
 
@@ -871,6 +889,27 @@ An RTL-SDR Blog V4 on 20 m, powering an active antenna:
 `ubersdr-skimmer --rtlsdr-check` says whether each dongle is on USB (on
 Windows, with WinUSB on it), may be opened, and its tuner, and streams each
 for a moment.
+
+### An RX888
+
+An RX888 MkII at 129.6 MS/s, every band from 160 m to 6 m, with its clock
+corrected:
+
+```json
+{
+  "version": 1,
+  "station": { "call": "MM9PSY", "locator": "IO86ha" },
+  "source": {
+    "radios": [
+      { "kind": "rx888", "serial": "any", "bands": "all", "rate_msps": 129.6, "freq_calibration": 1.0000021 }
+    ]
+  }
+}
+```
+
+`ubersdr-skimmer --rx888-check` says whether it is on USB (on Windows, with
+WinUSB on it), checks the firmware, opens it (loading its firmware if it is
+in its bootloader) and streams from it for a moment.
 
 ### A recording, offline
 

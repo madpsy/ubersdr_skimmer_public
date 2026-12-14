@@ -221,6 +221,11 @@ as a config file (passwords left out).
 | `RTLSDR` | | skim an RTL-SDR dongle plugged into the host instead of the receiver: its serial number, or `any` (the only one): see [An RTL-SDR in Docker](#an-rtl-sdr-in-docker). `UBERSDR_URL`, `UBERSDR_PASSWORD`, `IQ_MODE`, `MIN_MARGIN` and `GAP_FILL` are then unused; `BANDS` is its one band (unset or `all`, `20`). Set `CALLSIGN` and `LOCATOR`: there is no receiver to take them from |
 | `RTLSDR_GAIN` | `agc` | `agc` (the skimmer's AGC), or the tuner's gain fixed, 0–50 dB |
 | `RTLSDR_BIAS_TEE` | `false` | `true`: 4.5 V on its antenna input, for an active antenna (RTL-SDR Blog V3, V4) |
+| `RX888` | | skim an RX888 MkII plugged into the host instead of the receiver: its serial number, or `any` (the only one): see [An RX888 in Docker](#an-rx888-in-docker). `UBERSDR_URL`, `UBERSDR_PASSWORD`, `IQ_MODE`, `MIN_MARGIN` and `GAP_FILL` are then unused; `BANDS` is every band of its one stream (unset or `all`: 160–10 m, and 6 m at 129.6 MS/s). Set `CALLSIGN` and `LOCATOR`: there is no receiver to take them from |
+| `RX888_RATE` | `64.8` | MS/s: `64.8` (to 30.4 MHz) or `129.6` (to 60.9 MHz, with 6 m: twice the USB and CPU) |
+| `RX888_GAIN` | `agc` | `agc` (its AGC), or the VGA's gain fixed, −25 to 34 dB |
+| `RX888_ATTENUATION` | `0` | its attenuator, 0–31.5 dB |
+| `RX888_BIAS_TEE` | `false` | `true`: power on its HF input, for an active antenna |
 
 Each band is its own session on the receiver. UberSDR's usual configuration
 lets addons on its Docker network past the session limits; if yours does not,
@@ -293,6 +298,28 @@ image. Three things on the host, once:
 
 `docker exec skimmer ubersdr-skimmer --rtlsdr-check` says what is missing,
 layer by layer, and streams from each dongle for a moment.
+
+### An RX888 in Docker
+
+The skimmer has the RX888's driver and firmware built in: nothing to install
+in the image. Two things on the host, once:
+
+1. Let the container (which does not run as root) open it:
+   `/etc/udev/rules.d/52-rx888.rules` with
+   `SUBSYSTEM=="usb", ATTRS{idVendor}=="04b4", ATTRS{idProduct}=="00f3", MODE:="0666"`
+   and the same line with `00f1` (its two USB identities: in its bootloader,
+   and with its firmware running), then `sudo udevadm control --reload-rules`,
+   and unplug it and plug it in again.
+2. In `docker-compose.yml`, uncomment the two USB lines, as for an RSP (it
+   comes back as a new USB device once its firmware is loaded, which the
+   `device_cgroup_rules` line allows).
+
+Then `RX888: "any"` (or its serial number), `BANDS` as it is (`all`), and
+`./restart.sh`. A Raspberry Pi 5 keeps up with 64.8 MS/s (the default); 129.6
+takes about one and a half of its cores for the RX888 alone.
+
+`docker exec skimmer ubersdr-skimmer --rx888-check` says what is missing,
+layer by layer, and streams from it for a moment.
 
 ### Spots and charts kept over a restart
 
@@ -408,7 +435,7 @@ Either way:
 | 7300 | DX-cluster telnet, `skimmer:7300` on the Docker network. Not published on the host; uncomment `ports:` in the compose file to publish it (the dxcluster addon may already use 7300 there) |
 | 7301 | RTTY's spots, as RTTY Skimmer Server's telnet, `skimmer:7301`. Not published either |
 | 7302 | JTTY's spots, in the same lines, `skimmer:7302`. Not published either |
-| 7303 | every mode's spots, `skimmer:7303`: CW's, RTTY's and JTTY's lines as on their own ports, and FT8, FT4, FT2, JS8, WSPR and FST4W as RBN Aggregator writes FT8 to its local users (the dial's frequency, the audio offset in Hz before the time; WSPR's and FST4W's power in dBm where the speed goes). Not published either |
+| 7303 | every mode's spots, `skimmer:7303`, in RBN's own telnet lines (telnet.reversebeacon.net's): the mode after the call (CW, RTTY, JTTY, FT8, FT4, FT2, JS8, WSPR, FST4W), frequencies to 10 Hz, a digital spot at its dial with its grid where CW's speed goes, beacons labelled. Not published either |
 
 ## Decodes to WSJT-X programs
 
@@ -732,12 +759,13 @@ the first radio are the receiver's, a radio's those after it). Live, spots go to
 | SDRplay RSP | `--sdrplay SERIAL` | Linux, Windows, macOS (with the SDRplay API or OpenRSP installed; in the Docker image) | RSP1, RSP1A, RSP1B, RSP2, RSPduo (each tuner a radio), RSPdx, RSPdx-R2 | one window of the RSP (1.4 MHz for one band; 4.8 MHz at 14 bits or 6.5 MHz at 12 for several), each band cut out of it as a stream of its own; the skimmer's own AGC | `--sdrplay 1A0001 --bands 30,20` |
 | Airspy HF+ | `--airspyhf SERIAL` | Linux, Windows, macOS (its library built in; on Windows, WinUSB) | HF+ Dual Port, HF+ Discovery | one stream of it (up to 1180 kHz on firmware R6, 730 kHz before), one band, cut out of it as a stream of its own; its own AGC | `--airspyhf any --bands 20` |
 | RTL-SDR | `--rtlsdr SERIAL` | Linux, Windows, macOS (its driver built in; on Windows, WinUSB, which `--rtlsdr-driver install` puts on it) | RTL-SDR Blog V4 and V4L (HF by their upconverter), V3 and other R820T dongles (HF by direct sampling); other RTL2832U dongles above 24 MHz (6 m) | one 2.4 MS/s stream of it (1.92 MHz used), one band, cut out of it as a stream of its own; the skimmer's own AGC | `--rtlsdr any --bands 20` |
+| RX888 MkII | `--rx888 SERIAL` | Linux, Windows, macOS (its driver and firmware built in; on Windows, WinUSB, which `--rx888-driver install` puts on it) | RX888 MkII, on USB 3 | its ADC's one stream, 0–30.4 MHz at 64.8 MS/s (160–10 m) or to 60.9 MHz at 129.6 (6 m too), every band cut out of it as a stream of its own; its AGC | `--rx888 any --bands all` |
 | Hermes Lite 2 on hermeslite2's [kiwi-offload gateware](https://github.com/madpsy/hermeslite2/) | `--hl2 IP` | Linux, Windows, macOS | a Hermes Lite 2 flashed with `hl2b5up_ko.rbf` (15 receivers; on its stock gateware use `--hpsdr`) | one of its 15 receivers per band, each as wide as what is skimmed there, at 16 bits, resampled to a multiple of 12 kHz; its own AGC; a 10 MHz reference in, 10 or 76.8 MHz out | `--hl2 192.168.1.50 --bands all` |
 | Skimmer Server driver | `--driver DLL` | Windows | any radio CW Skimmer Server drives (QS1R, HermesIntf radios, ...) | one of the radio's receivers per band, iq48–iq192; shared with CWSL tools | `--driver C:\Radios\Qs1rIntf.dll --bands 40,30,20` |
 | Recording | `--input FILE` | Linux, Windows, macOS | raw IQ as `--record` writes it | one stream | `--input 40m.cf32 --rate 96000 --freq 7020000` |
 
 A radio that cannot be reached as the skimmer starts (`--hpsdr`, `--ka9q`,
-`--kiwi`, `--hl2`, `--sdrplay`, `--airspyhf`, `--rtlsdr` or `--driver`: off, not up yet, its address wrong, another program
+`--kiwi`, `--hl2`, `--sdrplay`, `--airspyhf`, `--rtlsdr`, `--rx888` or `--driver`: off, not up yet, its address wrong, another program
 using it) does not stop it: it is tried again every 5 s until it answers, and
 the skimmer then starts as usual. Meanwhile the log says which radio and why
 (again once a minute), and the web page, on its usual port, says so too, with
@@ -772,7 +800,10 @@ wizard, in this order:
    two seconds and say the level), an Airspy HF+ (likewise: each HF+ a card,
    its firmware and widest band, **Test**), an RTL-SDR (likewise: each dongle
    a card, its tuner and how it reaches HF, its bias tee, **Test**; on
-   Windows, **Install the driver** when WinUSB is not on it) or a recording.
+   Windows, choosing one puts WinUSB on it if it is not there, as **Install
+   the driver** does), an RX888 MkII (likewise: each one a card, its USB, its
+   rate and bias tee, **Test**, which loads its firmware if need be; WinUSB
+   put on as it is chosen, on Windows) or a recording.
    On Windows, a
    radio's CW Skimmer Server driver (DLL): the DLLs in this program's
    folder and Skimmer Server's are listed, each checked to be a Skimmer
@@ -1235,8 +1266,10 @@ ubersdr-skimmer-linux-x86_64 --airspyhf 3652DC2D6A7ED4BD --bands 40 --airspyhf-g
 > running it open it: the two files in
 > [An RTL-SDR in Docker](#an-rtl-sdr-in-docker). On Windows it needs WinUSB
 > on it: `ubersdr-skimmer --rtlsdr-driver install` puts it there (as Zadig
-> would; Windows asks for an administrator's permission), or the setup
-> wizard's **Install the driver**. `ubersdr-skimmer --rtlsdr-check` checks
+> would; Windows asks for an administrator's permission), and so does the
+> setup wizard as you choose the dongle. Started without it, the skimmer
+> waits for it, its page offering **Install the driver**, and starts within
+> seconds once it is on. `ubersdr-skimmer --rtlsdr-check` checks
 > each layer (the dongle on USB, its driver, whether it may be opened, its
 > tuner) and streams from each dongle for a moment, saying how to fix what is
 > missing.
@@ -1277,6 +1310,60 @@ ubersdr-skimmer-windows-x86_64.exe --rtlsdr-driver install
 - `--rtlsdr-driver remove` takes the WinUSB package off again (and the
   certificate it was signed with); `--rtlsdr-driver status` says whether it
   is there, and the driver on each dongle.
+
+### From an RX888 MkII (`--rx888`)
+
+> **Nothing to install** on Linux or macOS: the skimmer has the RX888's
+> driver (libusb) and its FX3 firmware built in, and loads the firmware
+> whenever it finds the radio in its bootloader (powered up, or replugged).
+> On Linux let the user running it open it: the udev rule in
+> [An RX888 in Docker](#an-rx888-in-docker). On Windows it needs WinUSB on
+> it: `ubersdr-skimmer --rx888-driver install` puts it there (as Zadig would;
+> Windows asks for an administrator's permission), and so does the setup
+> wizard as you choose the radio. Started without it, the skimmer waits for
+> it, its page offering **Install the driver**, and starts within seconds
+> once it is on. `ubersdr-skimmer --rx888-check` checks each layer
+> (the radio on USB, the firmware, the radio opened and its clock locked) and
+> streams from it for a moment, saying how to fix what is missing.
+
+Its 16-bit ADC samples the HF input directly: every band of `--bands` is cut
+out of its one stream, 0–30.4 MHz at 64.8 MS/s (160 to 10 m, the default), or
+to 60.9 MHz at 129.6 MS/s with 6 m too, for twice the USB traffic, CPU and
+heat. It needs a USB 3 port (on USB 2 it carries 16.2 MS/s alone). Cutting
+the bands out costs about a fifth of a core at 64.8 MS/s on a recent PC or
+Mac, half a core on a Raspberry Pi 5; the Resources tab's CPU chart shows it
+as RX888.
+
+```
+ubersdr-skimmer-linux-x86_64 --rx888 any --bands all --call M9PSY
+ubersdr-skimmer-linux-x86_64 --rx888 any --bands all --rx888-rate 129.6 --call M9PSY
+ubersdr-skimmer-windows-x86_64.exe --rx888-driver install
+```
+
+- `SERIAL` is the serial number it gives once its firmware runs
+  (`--rx888-check` lists them), or `any` for the only one plugged in.
+- The gain is its AGC (`--rx888-gain agc`, the default): once a second, the
+  ADC's level is checked, and when it is outside −26 to −15 dBFS the VGA is
+  set to bring it back to −20.5 dBFS. Each change is taken back out of the
+  samples where it lands, so the decoders see no step. Or `--rx888-gain DB`
+  fixes the VGA (−25 to 34 dB). `--rx888-attenuation DB` sets its attenuator
+  (0–31.5 dB; the AGC never moves it), for a very strong antenna.
+- `--freq-calibration` corrects its clock itself: the Si5351 that clocks the
+  ADC is set for its crystal's true frequency, so every frequency and its
+  sample rate are right. A calibration changed while it runs is applied as
+  for any radio.
+- `--rx888-bias-tee` powers its HF input, for an active antenna;
+  `--rx888-dither` turns the ADC's dither on; `--rx888-no-randomiser` its
+  output randomiser off (on by default: it keeps the ADC's digital noise off
+  the bands); `--rx888-firmware FILE` loads an FX3 image of your own instead.
+- With `--web`, the Radio tab is a stream of its own, tuned anywhere from 0.1
+  MHz to the top of its stream, on while a page has the tab open.
+- An RX888 unplugged, or silent, is started again after 1 s, then twice as
+  long each time up to 30 s, its firmware loaded again if it comes back in
+  its bootloader.
+- `--rx888-driver remove` takes the WinUSB package off again (and the
+  certificate it was signed with); `--rx888-driver status` says whether it is
+  there, and the driver on each RX888.
 
 ### From a radio's CW Skimmer Server driver (`--driver`, Windows)
 
@@ -1641,6 +1728,11 @@ usage:
                                                      and can this user open them?
   ubersdr-skimmer --rtlsdr-driver install            Windows: put WinUSB on
                                                      the RTL-SDRs (as Zadig)
+  ubersdr-skimmer --rx888 SERIAL --bands LIST [options]  live, from an
+                                                     RX888 MkII
+  ubersdr-skimmer --rx888-check                      is the RX888 here, does
+                                                     its firmware load, and
+                                                     does it stream?
   ubersdr-skimmer --input FILE --rate HZ --freq HZ [options]  offline, from raw IQ
   ubersdr-skimmer [--config FILE]                    the settings from a config
                                                      file (no arguments: the default
@@ -1939,6 +2031,48 @@ input:
                      administrator: run as anyone else, Windows asks. RTL-SDRs
                      plugged in now get it (over any driver they have), others
                      when plugged in. Then exits (3: Windows wants a restart)
+  --rx888 SERIAL     an RX888 MkII, on the libusb built into this program,
+                     its FX3 firmware built in too and loaded whenever it is
+                     found in its bootloader (powered up, replugged). SERIAL:
+                     as the radio says it once its firmware runs
+                     (--rx888-check lists them), or any for the only one
+                     there is. Its 16-bit ADC samples the HF input directly:
+                     every band of --bands from the one stream, 0-30.4 MHz at
+                     64.8 MS/s (160 m to 10 m), or to 60.9 MHz at 129.6 (and
+                     6 m: twice the USB, CPU and heat). USB 3 needed (USB 2
+                     carries 16.2 MS/s alone). --bands, --freq and the
+                     --rx888-* options after it are that radio's; its
+                     --freq-calibration corrects its clock itself (the
+                     Si5351 set for its crystal's true frequency). A Radio
+                     tab anywhere in its range, with --web (--radio-password,
+                     --no-radio). Not with --input
+  --rx888-rate MS/s  64.8 (default), 129.6 (with 6 m), 16.2 or 8.1
+  --rx888-gain G     agc (default): the AGC, holding the ADC's level between
+                     -26 and -15 dBFS by the VGA (once a second, to -20.5 at
+                     once when it leaves them), each change taken back out of
+                     the samples; or DB, the VGA's gain fixed (-25 to 34)
+  --rx888-attenuation DB
+                     its attenuator, 0-31.5 dB (default 0; the AGC never
+                     moves it)
+  --rx888-bias-tee   power on its HF input, for an active antenna
+  --rx888-dither     the ADC's dither on (off by default)
+  --rx888-no-randomiser
+                     the ADC's output randomiser off (on by default: it
+                     costs nothing and keeps the ADC's digital noise off the
+                     bands)
+  --rx888-firmware FILE
+                     an FX3 image of one's own instead of the one built in
+  --rx888-check [S]  check, step by step, that the RX888 works: on USB, its
+                     firmware (loaded if need be), the radio opened (its
+                     clock locked), then S seconds (default 2) of its samples
+                     (the rate measured, drops, level, the AGC). Then exits
+  --rx888-driver install|remove|status
+                     Windows: put Windows' own WinUSB driver on each RX888
+                     (in its bootloader and with its firmware running: two
+                     USB identities), take it off again, or say whether it is
+                     there, as --rtlsdr-driver does for RTL-SDRs. Needs an
+                     administrator: run as anyone else, Windows asks. Then
+                     exits (3: Windows wants a restart)
   --input FILE       raw interleaved IQ ('-' for stdin); FILE,FILE,... (with
                      --freq HZ,HZ,...) the receivers of one radio, recorded
                      together (--record's FILE-KHZ files), read side by side
@@ -2419,9 +2553,9 @@ output:
   --telnet PORT      DX-cluster telnet server (default 7300 when live, off for
                      --input); 0 turns it off. RTTY's spots on PORT+1, as
                      RTTY Skimmer Server; JTTY's on PORT+2; every mode's on
-                     PORT+3: CW's, RTTY's and JTTY's lines, and FT8, FT4,
-                     FT2, JS8, WSPR and FST4W as RBN Aggregator writes FT8
-                     (the dial, then the offset in Hz)
+                     PORT+3, in RBN's own telnet lines (the mode after the
+                     call; a digital spot at its dial, its grid where CW's
+                     speed goes)
   --json             spots as JSON lines on stdout instead of cluster lines
   --web PORT         a web page on this port (default 9101 when live, off for
                      --input; 0 turns it off) for watching it work: spots and
