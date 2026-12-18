@@ -42,9 +42,11 @@ docker compose version >/dev/null 2>&1 || die "docker compose plugin not found â
 
 mkdir -p "${INSTALL_DIR}"
 mkdir -p "${INSTALL_DIR}/cache"
-chmod a+rwx "${INSTALL_DIR}/cache"
 mkdir -p "${INSTALL_DIR}/config"
-chmod a+rwx "${INSTALL_DIR}/config"
+# Writable by anyone, so the container's user (not yours) can write in them.
+# A directory that is not yours (Docker makes a missing one as root) cannot
+# be changed here: fix_volume_ownership puts it right once the image is in.
+chmod a+rwx "${INSTALL_DIR}/cache" "${INSTALL_DIR}/config" 2>/dev/null || true
 cd "${INSTALL_DIR}"
 
 # ---------------------------------------------------------------------------
@@ -154,6 +156,62 @@ ensure_config_volume() {
 ensure_config_volume "${COMPOSE_FILE}" || true
 
 # ---------------------------------------------------------------------------
+# The volumes' owner
+# ---------------------------------------------------------------------------
+# The skimmer runs as its own user (skimmer, uid 1999), not as you, and
+# writes everything in /data/config and /data/cache as that user: its
+# cluster key (spot-stream.key, readable by that user alone), its spots, its
+# charts. Anything there it cannot read or write is lost without a word,
+# and for the key that means registering a new key at every start. That
+# happens when ./config was made by Docker (as root) rather than by this
+# script, or when its contents were made someone else's afterwards (a
+# `chown -R $USER` to edit the files, a copy restored from a backup).
+#
+# The container cannot change owners (it is not root), and you may not be
+# able to either, so it is done here as root inside the image, on the
+# volumes as the compose file mounts them: each directory writable by
+# anyone, and everything in it not the skimmer's, or not readable and
+# writable by it, given to it. What is right already is not touched; a
+# fresh install has nothing to change. Never fails the install.
+
+fix_volume_ownership() {
+    local service out
+    # The service whose image is the skimmer's (a compose file may have been
+    # edited; the first service failing that).
+    service="$(docker compose config 2>/dev/null | awk '
+        /^services:/ { in_s = 1; next }
+        /^[^ ]/ { in_s = 0 }
+        in_s && /^  [^ #][^:]*:/ { name = $1; sub(/:$/, "", name) }
+        in_s && /^    image: .*ubersdr_skimmer/ { print name; exit }')" || service=""
+    [[ -n "${service}" ]] || service="$(docker compose config --services 2>/dev/null | head -n 1)"
+    if [[ -z "${service}" ]]; then
+        echo "warning: no service found in ${COMPOSE_FILE}, so the volumes' owner was not checked" >&2
+        return 0
+    fi
+    if ! out="$(docker compose run --rm --no-deps -T --user 0:0 --entrypoint sh "${service}" -c '
+            n=0
+            for d in /data/config /data/cache; do
+                [ -d "$d" ] || continue
+                c=$(find "$d" -maxdepth 0 ! -perm -o=rwx -print -exec chmod a+rwx {} + | wc -l)
+                n=$((n + c))
+                c=$(find "$d" -mindepth 1 ! -type l \( ! -user skimmer -o ! -perm -u=rw \) -print \
+                        -exec chown skimmer {} + -exec chmod u+rwX {} + | wc -l)
+                n=$((n + c))
+            done
+            echo "$n"' 2>/dev/null)"; then
+        echo "warning: the volumes' owner could not be checked (docker compose run failed)." >&2
+        echo "         If the skimmer registers a new cluster key at every start, run:" >&2
+        echo "             sudo chown -R 1999 ${INSTALL_DIR}/config ${INSTALL_DIR}/cache" >&2
+        return 0
+    fi
+    out="$(tr -dc '0-9' <<<"${out}")"
+    if [[ -n "${out}" && "${out}" != "0" ]]; then
+        echo "Gave ${out} file(s) and folder(s) in ./config and ./cache back to the skimmer's"
+        echo "  user, so it can read and keep its cluster key, its spots and its charts again."
+    fi
+}
+
+# ---------------------------------------------------------------------------
 # Fetch helper scripts
 # ---------------------------------------------------------------------------
 
@@ -170,6 +228,8 @@ done
 
 echo "Pulling latest Docker image..."
 docker compose pull
+
+fix_volume_ownership || true
 
 echo "Starting ubersdr_skimmer..."
 docker compose up -d --remove-orphans --force-recreate
