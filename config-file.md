@@ -400,6 +400,7 @@ otherwise (the command line's "before any radio").
 | `bands` | bands | `--cw` | CW on these bands only, each among `bands` (default all) |
 | `nn` | bool | `--cw-nn` `on`/`off` | the CW neural network: each track read again by a network built in (default true) |
 | `all_bands` | bool | `--all-bands` | skim the whole window, CW sub-band or not |
+| `segments_khz` | band to `[low, high]` kHz | `--cw-segments` | CW segments of your own in place of the built-in ones, band by band (default the built-in ones) |
 | `skim_digital` | bool | `--skim-digital` | skim the digital modes' windows too |
 | `max_tracks` | int 128-2048 | `--max-tracks` | stations each stream reads at once |
 | `noise_filter` | bool | `--no-noise-filter` when `false` | (default true) |
@@ -409,6 +410,38 @@ otherwise (the command line's "before any radio").
 | `decoder.narrow_hz` | number | `--narrow` | the second reading's filter width; 0 follows the speed (default) |
 | `decoder.single` | bool | `--single` | read from the transform's bin alone |
 | `decoder.beam` | bool | `--no-beam` when `false` | (default true) |
+
+`segments_khz` names a band, or one of 10 m's and 6 m's two segments
+(`"10:cw"`, `"10:beacons"`, `"6:cw"`, `"6:beacons"`), and gives its low and
+high edge in kHz:
+
+```json
+"cw": {
+  "segments_khz": {
+    "160": [1800, 2000],
+    "40": [7000, 7125],
+    "10:cw": [28000, 28100]
+  }
+}
+```
+
+Each one replaces that segment alone: bands not named, and 10 m's other
+segment, keep the built-in ones (`--help`'s, and the Config tab's CW
+segments). A range may be anywhere within the band's edges in any IARU
+region (band plans are not checked), at least 1 kHz wide; a band's two
+segments may touch (10 m as one run, above) but not overlap. The digital
+windows inside a segment stay unskimmed unless `skim_digital` is set. A
+slip is refused with what was likely meant: MHz or Hz for kHz, the ends
+swapped, a range in another band. Left out, `null` or `{}`, the built-in
+segments are used, and they follow the skimmer's releases; a band taken out
+of the object goes back to its built-in segment.
+
+A wider segment can take more of a receiver's streams, and a radio's slices
+or streams may not reach it all: what is not held is said at start (and by
+the Config tab's editor before saving), and the Config tab's CW segments
+shows what each segment's streams hold. With `CONFIG` in Docker, or any run
+from a file, the segments are edited there, each with a Reset to the
+built-in one.
 
 ### `spots`
 

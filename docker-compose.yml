@@ -41,6 +41,14 @@ services:
       # "false" turns it off, leaving RTTY, JTTY, FT, WSPR and JS8 running;
       # a list of bands ("40,20") skims CW on those alone
       CW: "true"
+      # CW segments: each band's skimmed range, kHz, in place of the built-in
+      # one; bands not named keep theirs (anywhere within the band's edges;
+      # its digital windows stay unskimmed). 10 and 6 m name the segment
+      # (10:cw, 10:beacons). Wider can take more of the receiver's streams.
+      # With CONFIG (below) they are edited on the web page's Config tab instead.
+      # CW_SEGMENTS: "160:1800-2000"                # all of 160 m, for contests
+      # CW_SEGMENTS: "40:7000-7125,20:14000-14150"  # the US CW sub-bands
+      # CW_SEGMENTS: "10:cw:28000-28100"            # 10 m without the 28.070-28.100 break
       # Silence where the UberSDR's packets went missing (found by their
       # timestamps), so WSPR and FT keep time; "false" turns it off
       GAP_FILL: "true"

@@ -171,6 +171,7 @@ as a config file (passwords left out).
 | `FREQ_CALIBRATION` | `1` | how far the radio reads high: every frequency is divided by it, as by CW Skimmer Server's `FreqCalibration`: a factor (`1.000000468`) or ppm (`+0.5ppm`). [SM7IUN](https://sm7iun.se/rbn/analytics/) measures each RBN skimmer's error daily; the web page's RBN tab shows this skimmer's and the factor to set. A change shows fully in SM7IUN's list from the second day after it. With radios in `EXTRA_ARGS`, this is the default; a `--freq-calibration` after a radio there is that radio's ([Frequency calibration for each radio](#frequency-calibration-for-each-radio)) |
 | `CW` | `true` | skim CW and spot its calls: telnet port 7300, RBN and PSK Reporter. `false` skims none, leaving RTTY, JTTY, FT, WSPR and JS8 running; a list of bands, e.g. `40,20`, skims CW on those alone, each one among `BANDS`, the other bands' streams running for the rest |
 | `CW_NN` | `on` | the CW neural network: each CW signal is read again by a small network built into the program, beside the decoder, so weak, fading and hand-keyed stations are spotted more often, for about a thousandth of a core a signal. `off` reads with the decoder alone |
+| `CW_SEGMENTS` | the skimmer's | CW segments of your own, band by band, in kHz: `160:1800-2000,40:7000-7125,10:cw:28000-28100` (10 and 6 m name the segment, `cw` or `beacons`). The bands not named keep the skimmer's. Anywhere within the band's edges, at least 1 kHz; the digital windows inside stay unskimmed. Wider can take more of the receiver's streams, which the log says at start. With `CONFIG`, edit them on the web page's Config tab instead (CW segments) |
 | `NOISE_FILTER` | `true` | keep tracks off SSB, data, noise and swept carriers in the CW segments (shown tinted on the web page); `false` tracks them as any signal |
 | `GAP_FILL` | `true` | silence where the UberSDR's packets went missing (found by their timestamps), so WSPR and FT keep time; `false` passes the stream as it comes |
 | `RTTY_FILTER` | `true` | find RTTY (two-tone FSK at the usual shifts) anywhere in the band but the digital modes' windows and keep tracks off it and its sidebands, which CW decoders otherwise read callsigns out of (shown tinted on the web page, with its shift). `false` tracks it as any signal, and decodes no RTTY |
@@ -237,6 +238,47 @@ reference list is also built into the program (the latest there was when it
 was built), so it has them before, or without, any download; the web page's
 Reference files and Config tabs say which copy is in use for each: fetched
 online, built in or a local file.
+
+### Your own CW segments
+
+The skimmer skims CW where CW Skimmer Server does (the table under
+`BANDS`, and the Config tab's CW segments). To skim more of a band, or
+less, give that band a range of your own in kHz; every other band keeps
+the built-in one:
+
+```yaml
+      CW_SEGMENTS: "160:1800-2000,40:7000-7125,10:cw:28000-28100"
+```
+
+That is all of 160 m for a contest, 40 m up to 7.125 for the US CW
+sub-band, and 10 m's CW segment run up to its beacon segment, so 10 m has
+no gap at 28.070-28.100. 10 m and 6 m have two segments each, so name the
+one you mean: `10:cw`, `10:beacons`, `6:cw` or `6:beacons`. Several entries
+are separated by commas.
+
+A range can go anywhere inside the band's edges (any IARU region's widest),
+band plan or not, and must be at least 1 kHz wide. 10 m's and 6 m's two
+segments may touch but not overlap. The FT8, FT4, FT2, JS8 and WSPR windows
+inside a range are still left out (`EXTRA_ARGS: "--skim-digital"` skims them too). A slip is
+refused at start, with what was probably meant: MHz or Hz in place of kHz
+(`14.0-14.1`), the ends the wrong way round, or a range in another band than
+the one named. The container then stops, and `docker logs skimmer` says why.
+
+A wider range can take more of the receiver's sessions: 160 m at
+1800-2000 takes three streams at `iq96`, where the built-in 1800-1890 takes
+one. The log says so at start, and says if any part of a range is in no
+stream at all. The Config tab's CW segments shows each band's built-in and
+running range, how much of it is skimmed less the digital windows, and how
+many streams hold it.
+
+With a config file (`CONFIG`), the segments are `cw.segments_khz` in it, and
+the Config tab's CW segments edits them behind the admin password: type over
+a band's range, or Reset it to the built-in one (which takes it out of the
+file, so it follows the built-in table as later versions change it). Saving
+checks the file as a start would, saying what the log would, and restarts
+the skimmer. An install made before this has no `CW_SEGMENTS` line in its
+`docker-compose.yml` (`update.sh` keeps the file as it is): add the line
+under `CW:` yourself.
 
 ### An SDRplay RSP in Docker
 
@@ -2145,6 +2187,17 @@ spots:
                      that radio's alone, the one before any radio the others'
   --all-bands        skim the whole window, CW sub-band or not (2200 m and
                      630 m still never)
+  --cw-segments T    your own CW segments in place of the skimmer's, each
+                     BAND:LO-HI in kHz, 10 and 6 m naming the segment
+                     (BAND:PART:LO-HI, PART cw or beacons), comma-separated:
+                     "160:1800-2000,40:7000-7125,10:cw:28000-28100". Bands
+                     not named keep theirs. Anywhere within the band's edges
+                     (in any IARU region), at least 1 kHz, a band's two
+                     segments touching at most; the digital windows inside
+                     stay unskimmed (but with --skim-digital). Wider can take
+                     more streams, and a radio's streams or slices may not
+                     reach it all: said at start, and on the Config tab's CW
+                     segments. defaults (the default): the skimmer's own
   --max-tracks N     stations each stream can read at once, 128-2048
                      (default 256 per 96 kHz of stream: 128 at iq48, 1024 at
                      iq384); a signal found with every track taken is not
