@@ -56,6 +56,12 @@ services:
       # port 7301, RBN and PSK Reporter as RTTY; "false" turns it off;
       # a list of bands ("20,15") decodes it on those alone
       RTTY: "true"
+      # RTTY segments: where RTTY is spotted on each band, kHz, in place of
+      # the built-in whole band; bands not named keep theirs (anywhere within
+      # the band's edges; never in its digital windows). RTTY outside is still
+      # decoded (the RTTY tab), not spotted. The CW segments place the streams.
+      # With CONFIG (below) they are edited on the web page's Config tab instead.
+      # RTTY_SEGMENTS: "20:14080-14100,40:7040-7100"  # RTTY's usual sub-bands
       # Decode WSJT-X 3.2's JTTY on its dials (the web page's JTTY tab) and
       # spot its callers: telnet port 7302 and PSK Reporter; "false" turns it off
       JTTY: "true"

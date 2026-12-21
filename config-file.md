@@ -461,10 +461,36 @@ built-in one.
 |---|---|---|---|
 | `enabled` | bool | `--no-rtty` when `false` | decode and spot RTTY (default true) |
 | `bands` | bands | `--rtty` | RTTY on these bands only, each among `bands` (default all) |
+| `segments_khz` | band to `[low, high]` kHz | `--rtty-segments` | where RTTY is spotted, your own in place of the built-in ones (each band's edges), band by band (default the built-in ones) |
 | `filter` | bool | `--no-rtty-filter` when `false` | keep CW tracks off FSK (default true; RTTY needs it) |
 | `max_channels` | int 1-1000 | `--max-rtty` | RTTY signals a band decodes at once (default 100) |
 | `tens_hz` | bool | `--tens-hz` | spot frequencies to 10 Hz, as RTTY Skimmer Server's TensHz (default false: 100 Hz) |
 | `contests` | path | `--rtty-contests` | the contests' CQ words and reports |
+
+`segments_khz` is `cw.segments_khz`'s twin for RTTY: each band named, with
+its low and high edge in kHz, is where RTTY is spotted on it:
+
+```json
+"rtty": {
+  "segments_khz": {
+    "20": [14080, 14100],
+    "40": [7040, 7100]
+  }
+}
+```
+
+The bands not named keep the built-in segment, the whole band (2200 m and
+630 m have none: no RTTY is spotted there). One range a band, anywhere
+within the band's edges in any IARU region, at least 1 kHz wide; the
+digital windows inside are never spotted, and a range all digital windows is
+refused. Slips are refused as `cw.segments_khz`'s are. RTTY outside a
+segment is still decoded and shown on the RTTY tab, but not spotted, and
+the RTTY ranges RBN is told follow the segments. The CW segments place the
+streams, never these: what of a segment no stream holds is said at start
+(and by the Config tab's editor before saving), and the Config tab's RTTY
+segments shows what each one's streams hold. Left out, `null` or `{}`, the
+built-in segments are used; a band taken out of the object goes back to its
+whole band.
 
 ### `jtty`
 

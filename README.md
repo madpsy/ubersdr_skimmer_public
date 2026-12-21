@@ -176,6 +176,7 @@ as a config file (passwords left out).
 | `GAP_FILL` | `true` | silence where the UberSDR's packets went missing (found by their timestamps), so WSPR and FT keep time; `false` passes the stream as it comes |
 | `RTTY_FILTER` | `true` | find RTTY (two-tone FSK at the usual shifts) anywhere in the band but the digital modes' windows and keep tracks off it and its sidebands, which CW decoders otherwise read callsigns out of (shown tinted on the web page, with its shift). `false` tracks it as any signal, and decodes no RTTY |
 | `RTTY` | `true` | decode the RTTY found (45.45 baud, 170 Hz; the web page's RTTY tab) and spot its calls by CW's rules: on telnet port 7301, to RBN as RTTY and, with `PSKREPORTER`, to PSK Reporter as RTTY. `false` decodes and spots none; the filter still keeps CW tracks off it. A list of bands, e.g. `20,15`, decodes it on those alone, each one among `BANDS` |
+| `RTTY_SEGMENTS` | the skimmer's | where RTTY is spotted, band by band, in kHz: `20:14080-14100,40:7040-7100`. The bands not named keep the skimmer's, the whole band. Anywhere within the band's edges, at least 1 kHz; never in the digital windows inside. RTTY outside is still decoded (the RTTY tab), not spotted. The CW segments place the streams: what of a range none holds the log says at start. With `CONFIG`, edit them on the web page's Config tab instead (RTTY segments) |
 | `MAX_RTTY` | `100` | RTTY signals each band decodes at once, shared by its streams (10 m has several); past it a new one goes undecoded (still kept clear of CW tracks), the log says so and the web page's RTTY bar shows it full |
 | `RTTY_TENS_HZ` | `false` | `true`: RTTY spots' frequencies to 10 Hz (`14083.45`), as RTTY Skimmer Server's `TensHz=1`, on telnet ports 7301 and 7303 and to RBN, which keeps the second decimal; `false` to 100 Hz (`14083.5`), as RTTY Skimmer Server's by default. CW's are always 100 Hz |
 | `JTTY` | `true` | decode WSJT-X 3.2's JTTY on its dials (7.090, 14.090, 21.090 and 28.090 MHz) wherever a stream covers one, shown live on the web page's JTTY tab; streams take a dial in where that costs no more of them. Its calls go to telnet port 7302 and PSK Reporter (with `PSKREPORTER`), never to RBN. `false` decodes none; a list of bands, e.g. `40,20,15`, decodes it on those dials only |
@@ -279,6 +280,30 @@ checks the file as a start would, saying what the log would, and restarts
 the skimmer. An install made before this has no `CW_SEGMENTS` line in its
 `docker-compose.yml` (`update.sh` keeps the file as it is): add the line
 under `CW:` yourself.
+
+### Your own RTTY segments
+
+RTTY is spotted anywhere in a band but its digital windows. To spot it
+only where you want it, say in the RTTY sub-bands, give a band a range of
+your own in kHz; every other band keeps the whole band:
+
+```yaml
+      RTTY_SEGMENTS: "20:14080-14100,40:7040-7100"
+```
+
+They are given as CW segments are (above), one range a band, and refused
+for the same slips. RTTY outside a range is still decoded and shown on the
+web page's RTTY tab, its call marked as not spotted there; only the spots,
+and the RTTY ranges RBN is told, keep to the segments. The CW segments
+place the streams, never these, so a range reaching past what the streams
+hold is heard only in part: the log says so at start, and the Config tab's
+RTTY segments shows what each band's streams hold.
+
+With a config file (`CONFIG`), the segments are `rtty.segments_khz` in it,
+edited on the Config tab's RTTY segments behind the admin password, each
+with a Reset to the built-in whole band. An install made before this has no
+`RTTY_SEGMENTS` line in its `docker-compose.yml`: add the line under
+`RTTY:` yourself.
 
 ### An SDRplay RSP in Docker
 
@@ -2239,7 +2264,8 @@ spots:
                      seconds before it was found, and its text shown live on
                      the web page's RTTY tab; its calls are spotted as CW's
                      are (validation, squelch, respotting), within the
-                     amateur bands less the digital windows: at the mark, as
+                     RTTY segments (each band's edges, or --rtty-segments)
+                     less the digital windows: at the mark, as
                      RTTY Skimmer Server on the telnet port after CW's, to
                      RBN as its RTTY secondary and to PSK Reporter as RTTY.
                      Off with --no-rtty-filter too
@@ -2247,6 +2273,18 @@ spots:
                      each one among --bands, or no start. The other bands'
                      streams decode none, as with --no-rtty; their RTTY
                      filter still keeps CW tracks off RTTY
+  --rtty-segments T  where RTTY is spotted, your own in place of the
+                     skimmer's (each band's edges), each BAND:LO-HI in kHz,
+                     comma-separated: "20:14080-14100,40:7040-7100". Bands
+                     not named keep theirs. Anywhere within the band's edges
+                     (in any IARU region), at least 1 kHz; the digital
+                     windows inside are never spotted. RTTY is still decoded
+                     wherever a stream holds it (the RTTY tab shows it); its
+                     spots, and the RTTY ranges RBN is given, keep to the
+                     segments. The CW segments place the streams: a range
+                     they do not reach is said at start, and on the Config
+                     tab's RTTY segments. defaults (the default): the
+                     skimmer's own
   --max-rtty N       RTTY signals each band decodes at once, 1-1000 (default
                      100), shared by its streams; past it, new ones go
                      undecoded (logged, and the web page's RTTY bar full)
