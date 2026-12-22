@@ -178,6 +178,15 @@ services:
       # RX888_ATTENUATION: "0"  # its attenuator, "0"-"31.5" dB
       # RX888_BIAS_TEE: "false" # "true": power on its HF input, for an active antenna
       #   (BANDS above: every band of its one stream; "all" is 160-10 m, and 6 m at 129.6)
+      # A Microtelecom Perseus instead (its driver and firmware are built in):
+      # uncomment this, the two /dev/bus/usb lines below, and put its udev rule
+      # on the host (README: Perseus).
+      # PERSEUS: "any"        # its number ("1234"), or "any" (the only one plugged in)
+      # PERSEUS_GAIN: "agc"   # or its attenuator fixed, "0", "10", "20" or "30" dB; each "+preamp" or not
+      # PERSEUS_RATE: "auto"  # or "125", "250", "500", "1000", "1600" or "2000" kS/s
+      # PERSEUS_DITHER: "false"   # "true": the ADC's dither on
+      # PERSEUS_WIDEBAND: "false" # "true": its preselector bypassed
+      #   (BANDS above: its one band, e.g. "20"; "all" is taken as "20")
       # CONFIG: "/data/config/ubersdr-skimmer/config.json"  # settings from a config file
       #                     # instead of these variables (see the README): the file is
       #                     # ./config/ubersdr-skimmer/config.json beside this one
@@ -188,10 +197,10 @@ services:
       # kept over a restart or an update (and with CONFIG, the config
       # file's directory)
       - ./config:/data/config
-      # An SDRplay RSP, an Airspy HF+, an RTL-SDR or an RX888: the host's USB (with device_cgroup_rules below)
+      # An SDRplay RSP, an Airspy HF+, an RTL-SDR, an RX888 or a Perseus: the host's USB (with device_cgroup_rules below)
       # - /dev/bus/usb:/dev/bus/usb
     # device_cgroup_rules:
-    #   - "c 189:* rmw"     # USB devices, as they come and go (an RSP or an RX888 comes back as a new one once its firmware is in)
+    #   - "c 189:* rmw"     # USB devices, as they come and go (an RSP, an RX888 or a Perseus comes back as a new one once its firmware is in)
     # The telnet port is reachable from the other containers as skimmer:7300,
     # RTTY's spots (RTTY Skimmer Server's format) as skimmer:7301, JTTY's
     # as skimmer:7302, every mode's as skimmer:7303.

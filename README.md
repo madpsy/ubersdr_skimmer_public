@@ -228,6 +228,11 @@ as a config file (passwords left out).
 | `RX888_GAIN` | `agc` | `agc` (its AGC), or the VGA's gain fixed, −25 to 34 dB |
 | `RX888_ATTENUATION` | `0` | its attenuator, 0–31.5 dB |
 | `RX888_BIAS_TEE` | `false` | `true`: power on its HF input, for an active antenna |
+| `PERSEUS` | | skim a Microtelecom Perseus plugged into the host instead of the receiver: its number (`1234`), or `any` (the only one): see [A Perseus in Docker](#a-perseus-in-docker). `UBERSDR_URL`, `UBERSDR_PASSWORD`, `IQ_MODE`, `MIN_MARGIN` and `GAP_FILL` are then unused; `BANDS` is its one band (unset or `all`, `20`). Set `CALLSIGN` and `LOCATOR`: there is no receiver to take them from |
+| `PERSEUS_GAIN` | `agc` | `agc` (the skimmer's AGC), or its attenuator fixed: `0`, `10`, `20` or `30` dB; each `+preamp` for its preamp (e.g. `agc+preamp`) |
+| `PERSEUS_RATE` | `auto` | `auto`, or `125`, `250`, `500`, `1000`, `1600` or `2000` kS/s |
+| `PERSEUS_DITHER` | `false` | `true`: the ADC's dither on |
+| `PERSEUS_WIDEBAND` | `false` | `true`: its preselector bypassed |
 
 Each band is its own session on the receiver. UberSDR's usual configuration
 lets addons on its Docker network past the session limits; if yours does not,
@@ -387,6 +392,26 @@ takes about one and a half of its cores for the RX888 alone.
 
 `docker exec skimmer ubersdr-skimmer --rx888-check` says what is missing,
 layer by layer, and streams from it for a moment.
+
+### A Perseus in Docker
+
+The skimmer has the Perseus's driver, firmware and FPGA configurations built
+in: nothing to install in the image. Two things on the host, once:
+
+1. Let the container (which does not run as root) open it:
+   `/etc/udev/rules.d/52-perseus.rules` with
+   `SUBSYSTEM=="usb", ATTRS{idVendor}=="04b4", ATTRS{idProduct}=="325c", MODE:="0666"`,
+   then `sudo udevadm control --reload-rules`, and unplug it and plug it in
+   again.
+2. In `docker-compose.yml`, uncomment the two USB lines, as for an RSP (it
+   comes back as a new USB device once its firmware is loaded, which the
+   `device_cgroup_rules` line allows).
+
+Then `PERSEUS: "any"` (or its number) and `BANDS` its one band, e.g. `"20"`,
+and `./restart.sh`.
+
+`docker exec skimmer ubersdr-skimmer --perseus-check` says what is missing,
+layer by layer, and streams from each Perseus for a moment.
 
 ### Spots and charts kept over a restart
 
@@ -827,12 +852,13 @@ the first radio are the receiver's, a radio's those after it). Live, spots go to
 | Airspy HF+ | `--airspyhf SERIAL` | Linux, Windows, macOS (its library built in; on Windows, WinUSB) | HF+ Dual Port, HF+ Discovery | one stream of it (up to 1180 kHz on firmware R6, 730 kHz before), one band, cut out of it as a stream of its own; its own AGC | `--airspyhf any --bands 20` |
 | RTL-SDR | `--rtlsdr SERIAL` | Linux, Windows, macOS (its driver built in; on Windows, WinUSB, which `--rtlsdr-driver install` puts on it) | RTL-SDR Blog V4 and V4L (HF by their upconverter), V3 and other R820T dongles (HF by direct sampling); other RTL2832U dongles above 24 MHz (6 m) | one 2.4 MS/s stream of it (1.92 MHz used), one band, cut out of it as a stream of its own; the skimmer's own AGC | `--rtlsdr any --bands 20` |
 | RX888 MkII | `--rx888 SERIAL` | Linux, Windows, macOS (its driver and firmware built in; on Windows, WinUSB, which `--rx888-driver install` puts on it) | RX888 MkII, on USB 3 | its ADC's one stream, 0–30.4 MHz at 64.8 MS/s (160–10 m) or to 60.9 MHz at 129.6 (6 m too), every band cut out of it as a stream of its own; its AGC | `--rx888 any --bands all` |
+| Microtelecom Perseus | `--perseus SERIAL` | Linux, Windows, macOS (its driver and firmware built in; on Windows, WinUSB, which `--perseus-driver install` puts on it) | Perseus, on USB 2 or later | one stream of it (2 MS/s, 1.6 MHz used, 24 bits), one band, 10 kHz to 40 MHz, cut out of it as a stream of its own; its preselector set for the band; the skimmer's own AGC | `--perseus any --bands 20` |
 | Hermes Lite 2 on hermeslite2's [kiwi-offload gateware](https://github.com/madpsy/hermeslite2/) | `--hl2 IP` | Linux, Windows, macOS | a Hermes Lite 2 flashed with `hl2b5up_ko.rbf` (15 receivers; on its stock gateware use `--hpsdr`) | one of its 15 receivers per band, each as wide as what is skimmed there, at 16 bits, resampled to a multiple of 12 kHz; its own AGC; a 10 MHz reference in, 10 or 76.8 MHz out | `--hl2 192.168.1.50 --bands all` |
 | Skimmer Server driver | `--driver DLL` | Windows | any radio CW Skimmer Server drives (QS1R, HermesIntf radios, ...) | one of the radio's receivers per band, iq48–iq192; shared with CWSL tools | `--driver C:\Radios\Qs1rIntf.dll --bands 40,30,20` |
 | Recording | `--input FILE` | Linux, Windows, macOS | raw IQ as `--record` writes it | one stream | `--input 40m.cf32 --rate 96000 --freq 7020000` |
 
 A radio that cannot be reached as the skimmer starts (`--hpsdr`, `--ka9q`,
-`--kiwi`, `--hl2`, `--sdrplay`, `--airspyhf`, `--rtlsdr`, `--rx888` or `--driver`: off, not up yet, its address wrong, another program
+`--kiwi`, `--hl2`, `--sdrplay`, `--airspyhf`, `--rtlsdr`, `--rx888`, `--perseus` or `--driver`: off, not up yet, its address wrong, another program
 using it) does not stop it: it is tried again every 5 s until it answers, and
 the skimmer then starts as usual. Meanwhile the log says which radio and why
 (again once a minute), and the web page, on its usual port, says so too, with
@@ -870,7 +896,9 @@ wizard, in this order:
    Windows, choosing one puts WinUSB on it if it is not there, as **Install
    the driver** does), an RX888 MkII (likewise: each one a card, its USB, its
    rate and bias tee, **Test**, which loads its firmware if need be; WinUSB
-   put on as it is chosen, on Windows) or a recording.
+   put on as it is chosen, on Windows), a Microtelecom Perseus (likewise:
+   each one a card, its number, its preamp, **Test**; WinUSB put on as it is
+   chosen, on Windows) or a recording.
    On Windows, a
    radio's CW Skimmer Server driver (DLL): the DLLs in this program's
    folder and Skimmer Server's are listed, each checked to be a Skimmer
@@ -1432,6 +1460,60 @@ ubersdr-skimmer-windows-x86_64.exe --rx888-driver install
   certificate it was signed with); `--rx888-driver status` says whether it is
   there, and the driver on each RX888.
 
+### From a Microtelecom Perseus (`--perseus`)
+
+> **Not yet tried on a real Perseus.** Its driver was written from
+> Microtelecom's own open source library and tested against a simulated
+> radio, which is sent, byte for byte, what that library sends. If you have
+> one, please say how it goes.
+
+> **Nothing to install** on Linux or macOS: the skimmer has the Perseus's
+> driver (libusb), its firmware and its FPGA's configurations built in, and
+> loads them as needed. On Linux let the user running it open it: the udev
+> rule in [A Perseus in Docker](#a-perseus-in-docker). On Windows it needs
+> WinUSB on it: `ubersdr-skimmer --perseus-driver install` puts it there (as
+> Zadig would; Windows asks for an administrator's permission), and so does
+> the setup wizard as you choose the radio. Microtelecom's own software, and
+> others that use its driver, do not find the Perseus until
+> `ubersdr-skimmer --perseus-driver remove` takes it off again.
+> `ubersdr-skimmer --perseus-check` checks each layer (the radio on USB, its
+> firmware, whether it may be opened, its number) and streams from each
+> Perseus for a moment, saying how to fix what is missing.
+
+A Perseus sends one stream, at most 2 MS/s at 24 bits, of which 1.6 MHz is
+used, anywhere from 10 kHz to 40 MHz: one band, cut out of it as a stream of
+its own (2200 and 630 m fit together); no 6 m. More bands need more Perseus,
+each named by its number, each best on a USB port of its own (about 12 MB/s
+each):
+
+```
+ubersdr-skimmer-linux-x86_64 --perseus any --bands 20 --call M9PSY
+ubersdr-skimmer-linux-x86_64 --perseus 1234 --bands 40 --perseus 1301 --bands 20 --call M9PSY
+ubersdr-skimmer-windows-x86_64.exe --perseus-driver install
+```
+
+- `SERIAL` is its number (`--perseus-check` lists them; `1234` or `01234`),
+  or `any` for the only one plugged in.
+- The gain is the skimmer's own AGC (`--perseus-gain agc`, the default),
+  which moves its attenuator (0, 10, 20 or 30 dB): up at once when its stream
+  nears full scale, down after a minute well under. Each change is taken back
+  out of the samples, so the decoders see no step (the attenuator is a relay:
+  you may hear it click). `--perseus-gain 0`, `10`, `20` or `30` fixes it.
+  `+preamp` after any (`agc+preamp`) turns the ADC's preamplifier on, for a
+  quiet or short antenna.
+- Its preselector is set to the filter the band lies in; `--perseus-wideband`
+  bypasses it.
+- `--perseus-rate` is 2000 kS/s with the AGC, which then hears the strong
+  signals beside the band too; with a fixed gain the slowest that holds the
+  band. 125, 250, 500, 1000, 1600 or 2000 sets it.
+- `--perseus-dither` turns the ADC's dither on.
+- Taking in its stream and cutting the band out of it costs about 1% of a core
+  on a recent PC, 2 to 3% on a Raspberry Pi 5.
+- With `--web`, the Radio tab is a stream of its own, tuned anywhere in its
+  stream, on while a page has the tab open.
+- A Perseus unplugged, or silent, is started again after 1 s, then twice as
+  long each time up to 30 s, its firmware loaded again if it lost its power.
+
 ### From a radio's CW Skimmer Server driver (`--driver`, Windows)
 
 Any radio CW Skimmer Server drives, through the same driver, with
@@ -1800,6 +1882,10 @@ usage:
   ubersdr-skimmer --rx888-check                      is the RX888 here, does
                                                      its firmware load, and
                                                      does it stream?
+  ubersdr-skimmer --perseus SERIAL --bands BAND [options]  live, from a
+                                                     Microtelecom Perseus
+  ubersdr-skimmer --perseus-check                    which Perseus are here,
+                                                     and does each stream?
   ubersdr-skimmer --input FILE --rate HZ --freq HZ [options]  offline, from raw IQ
   ubersdr-skimmer [--config FILE]                    the settings from a config
                                                      file (no arguments: the default
@@ -2140,6 +2226,44 @@ input:
                      there, as --rtlsdr-driver does for RTL-SDRs. Needs an
                      administrator: run as anyone else, Windows asks. Then
                      exits (3: Windows wants a restart)
+  --perseus SERIAL   a Microtelecom Perseus, on the libusb built into this
+                     program, its firmware and FPGA configurations built in
+                     too and loaded as needed (no driver to install; on
+                     Windows it needs WinUSB: --perseus-driver). SERIAL: its
+                     number (1234 or 01234; --perseus-check lists them), or
+                     any for the only one there is. Its band of --bands is
+                     skimmed from one stream of it, 2 MS/s at most (1600 kHz
+                     used), 10 kHz to 40 MHz (no 6 m), its preselector set
+                     for the band: one band each Perseus. --bands, --freq and
+                     the --perseus-* options after it are that radio's. A
+                     Radio tab within its stream, with --web
+                     (--radio-password, --no-radio). Not with --input
+  --perseus-gain G   agc (default): the skimmer's AGC, which moves its
+                     attenuator, 10 dB a step: up at once when its stream
+                     nears full scale, down after a minute well under, each
+                     change taken back out of the samples; or 0, 10, 20 or
+                     30, its attenuator fixed (dB). Each +preamp for the
+                     ADC's preamplifier (agc+preamp, 0+preamp): for a quiet
+                     antenna; off by default
+  --perseus-rate R   auto (default): 2000 kS/s with the AGC (which then hears
+                     the strong signals beside the band too), with a fixed
+                     gain the slowest that holds the band; or 125, 250, 500,
+                     1000, 1600 or 2000 (kS/s)
+  --perseus-dither   the ADC's dither on (off by default)
+  --perseus-wideband its preselector bypassed (by default the filter its band
+                     lies in; bands in two filters bypass it by themselves)
+  --perseus-check    check, step by step, that the Perseus work: on USB, the
+                     firmware (loaded if need be), each one's number, and 2 s
+                     of each one's samples; each step that fails says what to
+                     do. Then exits
+  --perseus-driver install|remove|status
+                     Windows: put Windows' own WinUSB driver on each Perseus,
+                     take it off again, or say whether it is there, as
+                     --rtlsdr-driver does for RTL-SDRs. Programs that use
+                     Microtelecom's own driver do not find the Perseus until
+                     it is taken off. Needs an administrator: run as anyone
+                     else, Windows asks. Then exits (3: Windows wants a
+                     restart)
   --input FILE       raw interleaved IQ ('-' for stdin); FILE,FILE,... (with
                      --freq HZ,HZ,...) the receivers of one radio, recorded
                      together (--record's FILE-KHZ files), read side by side

@@ -152,7 +152,7 @@ needed for a live run (and `source` only because a live run needs one).
 - `"input"`: a file of raw IQ (`--input`), offline.
 - `"radios"`: an array of radios, each one an HPSDR radio, a ka9q-radio
   radiod, a KiwiSDR running kiwi-offload, a Hermes Lite 2 on the
-  kiwi-offload gateware, an SDRplay RSP, an Airspy HF+, an RTL-SDR, an RX888 MkII, or (Windows) a radio through its
+  kiwi-offload gateware, an SDRplay RSP, an Airspy HF+, an RTL-SDR, an RX888 MkII, a Microtelecom Perseus, or (Windows) a radio through its
   Skimmer Server driver. Each is an
   object with `"kind"` saying which, and only the keys that kind takes.
   Radios of different kinds may be given together (a KiwiSDR for 80 m
@@ -222,7 +222,7 @@ Every radio, of any kind:
 
 | Key | Type | Option | |
 |---|---|---|---|
-| `kind` | enum `hpsdr` `ka9q` `kiwi` `hl2` `sdrplay` `airspyhf` `rtlsdr` `rx888` `driver` | `--hpsdr`, `--ka9q`, `--kiwi`, `--hl2`, `--sdrplay`, `--airspyhf`, `--rtlsdr`, `--rx888`, `--driver` | which kind of radio (required) |
+| `kind` | enum `hpsdr` `ka9q` `kiwi` `hl2` `sdrplay` `airspyhf` `rtlsdr` `rx888` `perseus` `driver` | `--hpsdr`, `--ka9q`, `--kiwi`, `--hl2`, `--sdrplay`, `--airspyhf`, `--rtlsdr`, `--rx888`, `--perseus`, `--driver` | which kind of radio (required) |
 | `bands` | bands | `--bands` after the radio | its bands (no band on two radios); `"10:cw"` and the like one segment alone, as the receiver's |
 | `freq_hz` | number | `--freq` after the radio | one receiver at this centre instead |
 | `mode` | enum `iq48` `iq96` `iq192` `iq384` | `--mode` after the radio | its receivers' width (a driver: no iq384; a Kiwi, an HL2 or an RSP: only a `freq_hz` stream's) |
@@ -351,6 +351,22 @@ may be `"all"`:
 | `dither` | bool | `--rx888-dither` | the ADC's dither (default false) |
 | `randomiser` | bool | `--rx888-no-randomiser` when `false` | the ADC's output randomiser (default true) |
 | `firmware` | string | `--rx888-firmware` | an FX3 image of your own (default: the one built in) |
+| `radio_tab` | bool | `--no-radio` when `false` | a Radio tab on a stream of its own, anywhere in its stream |
+| `radio_password` | string | `--radio-password` | |
+
+`kind: "perseus"` adds (its driver and firmware are built in; on Windows it
+needs WinUSB, `--perseus-driver install`). A Perseus sends one stream, 2 MS/s
+at most, 1.6 MHz of it used: one band, cut out of it as a stream of its own;
+10 kHz to 40 MHz, so no 6 m. More bands than one stream holds are refused at
+the start:
+
+| Key | Type | Option | |
+|---|---|---|---|
+| `serial` | string | `--perseus` | its number, as `--perseus-check` lists it (`"1234"`), or `any` (the only one there is) (required) |
+| `gain` | string | `--perseus-gain` | `agc` (default: the skimmer's AGC, moving its attenuator), or the attenuator fixed: `"0"`, `"10"`, `"20"` or `"30"` dB; each `+preamp` or not |
+| `rate_ksps` | enum `auto` `125` `250` `500` `1000` `1600` `2000` | `--perseus-rate` | its stream's rate (default `auto`: 2000 with the AGC, else the slowest that holds the band) |
+| `dither` | bool | `--perseus-dither` | the ADC's dither (default false) |
+| `wideband` | bool | `--perseus-wideband` | its preselector bypassed (default false) |
 | `radio_tab` | bool | `--no-radio` when `false` | a Radio tab on a stream of its own, anywhere in its stream |
 | `radio_password` | string | `--radio-password` | |
 
@@ -970,6 +986,26 @@ corrected:
 WinUSB on it), checks the firmware, opens it (loading its firmware if it is
 in its bootloader) and streams from it for a moment.
 
+### A Perseus
+
+A Microtelecom Perseus on 40 m, its attenuator fixed at 10 dB:
+
+```json
+{
+  "version": 1,
+  "station": { "call": "MM9PSY", "locator": "IO86ha" },
+  "source": {
+    "radios": [
+      { "kind": "perseus", "serial": "1234", "bands": ["40"], "gain": "10" }
+    ]
+  }
+}
+```
+
+`ubersdr-skimmer --perseus-check` says whether each Perseus is on USB (on
+Windows, with WinUSB on it) and may be opened, and its number, and streams
+each for a moment.
+
 ### A recording, offline
 
 ```json
@@ -1106,7 +1142,8 @@ setup wizard.
    a card for each dongle (its tuner and how it reaches HF), **Use**, its
    **Bias tee** (`bias_tee`) and **Test**; on Windows, **Install the
    driver** when a dongle has no WinUSB on it (Windows asks for an
-   administrator's permission).
+   administrator's permission). A **Perseus** likewise, with its **Preamp**
+   (`gain`).
 3. **Bands**, 6 m; per radio with several (no band on two). An HF+ has
    one band: another clicked takes its place. An RSP's bands
    must lie in one window of it: the bands that would not, with those
