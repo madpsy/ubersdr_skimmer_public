@@ -1,6 +1,19 @@
 {
  "releases": [
   {
+   "version": "v2026.12.22-2",
+   "date": "2026-12-22",
+   "new": [
+    "Microtelecom Perseus receivers (--perseus, PERSEUS in Docker): one HF band each, several at once, on Linux, macOS, Windows and Docker, with nothing to install (on Windows the setup wizard puts WinUSB on it); not yet tried on a real one, so please say how it goes if you have one",
+    "CW band and reader windows: one station heard a band and the bands heard together, each band's sound in the left ear, the right or both (L, C, R beside NR) or muted (M), set from any of its windows and the same in all of them",
+    "CW segments: where CW is skimmed on each band, a range of your own in place of the built-in one (--cw-segments, cw.segments_khz, CW_SEGMENTS in Docker), shown, edited and reset on the Config tab's CW segments",
+    "RTTY segments: where RTTY is spotted on each band, a range of your own in place of the whole band (--rtty-segments, rtty.segments_khz, RTTY_SEGMENTS in Docker), shown, edited and reset on the Config tab's RTTY segments; RTTY outside is still decoded on the RTTY tab, not spotted"
+   ],
+   "changed": [
+    "noise reduction in the CW band and reader windows is set band by band (on, model, strength), each band heard denoised on its own"
+   ]
+  },
+  {
    "version": "v2026.12.14",
    "date": "2026-12-14",
    "new": [
