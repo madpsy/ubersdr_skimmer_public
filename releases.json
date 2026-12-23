@@ -1,6 +1,22 @@
 {
  "releases": [
   {
+   "version": "v2026.12.23",
+   "date": "2026-12-23",
+   "new": [
+    "several radios of any kind on the Config tab or in the setup wizard: add, swap or remove one, and move bands between them with a click"
+   ],
+   "changed": [
+    "a radio missing at start no longer holds up the others: its bands are skipped, the page says why, and it is used once it answers"
+   ],
+   "fixed": [
+    "USB radios had the wrong source, or none, on cluster.ubersdr.org's Skimmers page",
+    "choosing another kind of radio in the settings editor lost the one set up",
+    "removing a radio could give the next one its password",
+    "the same KiwiSDR or Hermes Lite 2 could be added twice"
+   ]
+  },
+  {
    "version": "v2026.12.22-2",
    "date": "2026-12-22",
    "new": [
