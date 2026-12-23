@@ -14,6 +14,12 @@
 
 set -euo pipefail
 
+# Piped into bash, this script is bash's standard input, read as it goes: a
+# command that reads its own input would take the rest of the script, and the
+# install would end there without a word. The braces have bash read it all
+# before it runs any of it (and run nothing of a download cut short).
+{
+
 REPO_RAW="https://raw.githubusercontent.com/madpsy/ubersdr_skimmer_public/main"
 INSTALL_DIR="${HOME}/ubersdr/skimmer"
 COMPOSE_FILE="docker-compose.yml"
@@ -198,7 +204,7 @@ fix_volume_ownership() {
                         -exec chown skimmer {} + -exec chmod u+rwX {} + | wc -l)
                 n=$((n + c))
             done
-            echo "$n"' 2>/dev/null)"; then
+            echo "$n"' </dev/null 2>/dev/null)"; then
         echo "warning: the volumes' owner could not be checked (docker compose run failed)." >&2
         echo "         If the skimmer registers a new cluster key at every start, run:" >&2
         echo "             sudo chown -R 1999 ${INSTALL_DIR}/config ${INSTALL_DIR}/cache" >&2
@@ -263,3 +269,6 @@ echo "  manage_addons.sh, adding the proxy turns the feed on, with no restart;"
 echo "  added by hand, set skimmer_feed.enabled on UberSDR's config page"
 echo "  (url: http://skimmer:6101/api/feed)."
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+
+exit 0
+}
