@@ -859,12 +859,30 @@ the first radio are the receiver's, a radio's those after it). Live, spots go to
 
 A radio that cannot be reached as the skimmer starts (`--hpsdr`, `--ka9q`,
 `--kiwi`, `--hl2`, `--sdrplay`, `--airspyhf`, `--rtlsdr`, `--rx888`, `--perseus` or `--driver`: off, not up yet, its address wrong, another program
-using it) does not stop it: it is tried again every 5 s until it answers, and
-the skimmer then starts as usual. Meanwhile the log says which radio and why
-(again once a minute), and the web page, on its usual port, says so too, with
-the Config tab's editor to put a wrong setting right (saving restarts the
-skimmer). A setting that cannot work (bands that do not fit the radio, a band
-on two radios) still stops the start, saying why.
+using it) does not stop it.
+
+- **With other radios (or an UberSDR receiver) that do answer**, they skim as
+  usual and the missing one's bands are skipped, some 10 s after it first
+  failed. The log says `radio 2: ERROR: ... is missing: ... NOT SKIMMED: 20 m`,
+  and every tab of the web page has a red notice saying which, why and which
+  bands. It is tried again every 10 s, and once it answers the skimmer
+  restarts by itself to skim with it (a few seconds' gap on the other bands;
+  one that keeps coming and going restarts it less and less often, at most
+  every 15 minutes). A UberSDR receiver beside radios is treated the same. A
+  radio that answers but cannot do what is asked of it (too few receivers,
+  the wrong gateware) is skipped too, saying so. The FT8, WSPR and other
+  dials on the skipped bands are left out meanwhile. Other settings can still
+  be changed on the Config tab, and the radio removed there if it is gone for
+  good.
+- **With none that answers** (one radio alone, or all of them missing), it is
+  tried again every 5 s until one does, and the skimmer then starts.
+  Meanwhile the log says which and why (again once a minute), and the web
+  page, on its usual port, says so too, with the Config tab's editor to put a
+  wrong setting right (saving restarts the skimmer).
+
+A radio lost while the skimmer runs stops only its own bands, which go on
+once it is back. A setting that can never work (a band on two radios, two
+bands too far apart for one dongle) still stops the start, saying why.
 
 ### The quickest start: no arguments, the setup wizard
 
@@ -903,10 +921,13 @@ wizard, in this order:
    radio's CW Skimmer Server driver (DLL): the DLLs in this program's
    folder and Skimmer Server's are listed, each checked to be a Skimmer
    Server SDR driver (its exports and the DLLs it needs, 32- or 64-bit),
-   and ticked to use; another folder or DLL by its whole path. Ticked, or on
+   and added to use; another folder or DLL by its whole path. Added, or on
    **Test**, it is loaded in a process of its own and asked what radio it
    is and how many receivers it has, never started.
-3. **Bands**: each radio its own. A band a radio cannot tune (6 m on a Hermes
+   **+ Add another radio** adds the next beside it, of any kind, as many as
+   you have.
+3. **Bands**: each radio its own; a band another radio has moves with a
+   click. A band a radio cannot tune (6 m on a Hermes
    Lite 2) is not offered.
 4. **Decoders**: CW, RTTY, JTTY, FT8, FT4, FT2, JS8, WSPR and FST4W. A band
    given a decoder is added to the bands skimmed if no stream would hold it.
@@ -930,6 +951,9 @@ The file is `~/.config/ubersdr-skimmer/config.json` (macOS too; Windows
 `%APPDATA%\ubersdr-skimmer\config.json`). Every later start with no arguments
 runs from it. Change it on the web page's **Config** tab: **Edit settings**,
 behind the admin password, checked the same way, then **Save and restart**.
+**Add or change radios** there adds another SDR, gives it bands (or takes
+them off, or moves them between radios), swaps one for another or removes it:
+[how](config-file.md#several-radios-added-swapped-and-removed).
 
 - **Any argument means no wizard.** Started with options (`--url ...`,
   `--hpsdr ...`, or Docker's variables), the skimmer runs from them and the
@@ -1363,8 +1387,8 @@ ubersdr-skimmer-linux-x86_64 --airspyhf 3652DC2D6A7ED4BD --bands 40 --airspyhf-g
 > on it: `ubersdr-skimmer --rtlsdr-driver install` puts it there (as Zadig
 > would; Windows asks for an administrator's permission), and so does the
 > setup wizard as you choose the dongle. Started without it, the skimmer
-> waits for it, its page offering **Install the driver**, and starts within
-> seconds once it is on. `ubersdr-skimmer --rtlsdr-check` checks
+> skims with its other radios (or, with none, waits for it), its page offering
+> **Install the driver**, and starts with it within seconds once it is on. `ubersdr-skimmer --rtlsdr-check` checks
 > each layer (the dongle on USB, its driver, whether it may be opened, its
 > tuner) and streams from each dongle for a moment, saying how to fix what is
 > missing.
@@ -1415,9 +1439,9 @@ ubersdr-skimmer-windows-x86_64.exe --rtlsdr-driver install
 > [An RX888 in Docker](#an-rx888-in-docker). On Windows it needs WinUSB on
 > it: `ubersdr-skimmer --rx888-driver install` puts it there (as Zadig would;
 > Windows asks for an administrator's permission), and so does the setup
-> wizard as you choose the radio. Started without it, the skimmer waits for
-> it, its page offering **Install the driver**, and starts within seconds
-> once it is on. `ubersdr-skimmer --rx888-check` checks each layer
+> wizard as you choose the radio. Started without it, the skimmer skims with
+> its other radios (or, with none, waits for it), its page offering **Install
+> the driver**, and starts with it within seconds once it is on. `ubersdr-skimmer --rx888-check` checks each layer
 > (the radio on USB, the firmware, the radio opened and its clock locked) and
 > streams from it for a moment, saying how to fix what is missing.
 
@@ -1562,6 +1586,11 @@ ubersdr-skimmer-windows-x86_64.exe --call M9PSY ^
   --driver C:\Radios\HermesIntf_192.168.1.50.dll --mode iq192 --bands 160,80,40,30,20,17,15,12 ^
   --driver C:\Radios\HermesIntf_192.168.1.51.dll --bands 10
 ```
+
+Two radios on the same driver need a copy of the DLL each, as here: the same
+`HermesIntf.dll` copied twice, each copy with its radio's IP address in the
+name. The same DLL given twice is refused, and copies of HermesIntf without
+an address in their names may both take the same radio.
 
 ### Frequency calibration for each radio
 
@@ -1944,7 +1973,11 @@ input:
                      band on two radios), each in a directory of its own with
                      its driver's settings, as one Skimmer Server per radio;
                      radios of other kinds, or an UberSDR receiver (--url),
-                     may be given beside it.
+                     may be given beside it. Two radios on the same driver
+                     need a copy of the DLL each; HermesIntf's with its
+                     radio's IP address in the name, e.g.
+                     HermesIntf_192.168.1.50.dll, or both may take the same
+                     radio.
                      As CWSL_Tee, every receiver's IQ is shared for
                      CWSL_File, CWSL_Wave, Extio_CWSL, a Skimmer Server with
                      CWSL_Tee, ...: in CWSL0Band, CWSL1Band, ... for the

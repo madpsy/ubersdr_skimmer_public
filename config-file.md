@@ -1096,9 +1096,11 @@ setup wizard.
 2. **The source:** **Scan the network** finds UberSDR receivers (mDNS), each
    a card with its name, calls, location, sessions free, IQ modes, what it
    tunes and whether it skims CW already; or HPSDR radios (discovery), each
-   with its receivers and state, ticked to use (by MAC). A receiver's
-   address can be typed in instead (**Read it** shows its card), and
-   ka9q-radio or a recording given by hand. On Windows, **A radio's driver
+   with its receivers and state, each with its **Add this** button. An
+   address can be typed in instead (a receiver's **Read it** shows its
+   card), and ka9q-radio or a recording given by hand. One added,
+   **+ Add another radio** adds the next, of any kind, beside it: see
+   [Several radios](#several-radios-added-swapped-and-removed). On Windows, **A radio's driver
    (DLL)** lists the DLLs in the program's folder, the working folder and
    CW Skimmer Server's (Program Files and its user data), or a folder or file
    given by its whole path. Each is read first, never loaded: a Skimmer
@@ -1106,7 +1108,7 @@ setup wizard.
    StopRx and SetRxFrequency, and every DLL it imports must be found where
    Windows will look when it is loaded (beside it, and those beside it in
    turn; the system folder for its architecture, SysWOW64 for a 32-bit one;
-   the Windows folder; PATH). Only those can be ticked. Ticked, or on
+   the Windows folder; PATH). Only those can be added. Added, or on
    **Test**, it is loaded in a process of its own (the 32- or 64-bit host,
    in its folder, ended with the skimmer) and asked what it is: its
    GetSdrInfo, never its StartRx, the process ended straight after. That
@@ -1144,8 +1146,9 @@ setup wizard.
    driver** when a dongle has no WinUSB on it (Windows asks for an
    administrator's permission). A **Perseus** likewise, with its **Preamp**
    (`gain`).
-3. **Bands**, 6 m; per radio with several (no band on two). An HF+ has
-   one band: another clicked takes its place. An RSP's bands
+3. **Bands**, 6 m; each radio's own, where there are several: a band is
+   skimmed by one of them, and one clicked that another has moves. An HF+,
+   an RTL-SDR and a Perseus have one band: another clicked takes its place. An RSP's bands
    must lie in one window of it: the bands that would not, with those
    chosen, are greyed, and one clicked changes to a window that holds it
    (said); the window planned is said (its edges and bits), or why none
@@ -1186,7 +1189,8 @@ wizard saves starts. What that means at each step:
   receiver's address, the recording's file, a radio's bands).
 
 **After that**, the Config tab of a skimmer run from a config file has
-**Edit settings**: the admin password, then the same sections, **All
+**Edit settings** (and **Add or change radios**, the same with the choice of
+a new radio open): the admin password, then the same sections, **All
 settings** (every key of this reference, each with its `--help`), and the
 file as **JSON**. Each change is checked a moment later, each refusal shown
 at its key; **Save and restart** writes the file and restarts the skimmer
@@ -1197,6 +1201,41 @@ how instead: a new `--hash-password` hash for `--admin-password-hash`.) The file
 this run started from checks good as it is: the radios it is streaming from
 (which answer no discovery while it does) are taken as they answered at its
 start.
+
+### Several radios: added, swapped and removed
+
+The Source section, in the wizard and in Edit settings, lists every source:
+the UberSDR receiver (one at most) and each radio (as many as you have, of
+any kinds together), with the bands it skims. Nothing done to one touches
+another, but for a band moved between them. Each has:
+
+| Button | What it does |
+|---|---|
+| **Bands** | the bands it skims, each on or off by a click. One marked `R1` or `Rx` is radio 1's or the receiver's: a click moves it here, off the other. **Add every free band** takes those no source has, **Take every band off** leaves it with none |
+| **Settings** | its own settings: its address or serial, antenna, gain, clock and the like |
+| **Swap** | puts another radio, of any kind, in its place: the new one takes its bands, as many as it can tune and hold (what it cannot is said). One of the same kind keeps how the bands are streamed (a Kiwi's bits and width); the old one's gain, antenna, bias tee, clock input and calibration are left behind, and said |
+| **Remove** | takes it out; the bands no source skims then are said |
+
+**+ Add another radio** asks what kind it is, then finds it as the first was
+found. The new one starts on a free band, or on every free one where it can
+hold them; where all are taken it starts with none, and a band is given to
+it by a click. What each step did is said at the top, with **Undo**. A radio
+with no band is refused until it has one or is removed, and so is a decoder
+left on a band nothing skims: **Stop decoding there** takes those off.
+
+USB radios of one kind (two RTL-SDRs) are told apart by serial. A first one
+set as `any` is given its serial when a second is added; where the skimmer
+cannot tell which it is, the page asks. Two radios on the same Skimmer Server
+driver need a copy of the DLL each (HermesIntf's with its radio's IP address
+in the name, e.g. `HermesIntf_192.168.1.50.dll`). Nothing is changed until
+**Save and restart**.
+
+A source that does not answer as the skimmer starts (off, unplugged, in use
+elsewhere) does not hold up the others: they skim, its bands are skipped, and
+a red notice on every tab says which, why and which bands, until it answers
+and the skimmer restarts by itself to use it. Meanwhile the file can be edited
+and saved, the check only warning that it is missing; a radio just added, or
+one whose address was changed, must answer to be saved.
 
 A skimmer run from options (any argument on the command line, or Docker's
 variables) never shows the wizard and is never edited here: its settings are
