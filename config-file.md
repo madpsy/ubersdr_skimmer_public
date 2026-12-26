@@ -125,7 +125,7 @@ the command line.
   "spots":          { ... },   // which spots go out, and how often
   "rtty":           { ... },
   "jtty":           { ... },
-  "psk":            { "psk31": { ... }, "psk63": { ... }, "psk125": { ... }, "qpsk31": { ... } },   // each off unless given bands
+  "psk":            { "psk31": { ... }, "psk63": { ... }, "psk125": { ... }, "qpsk31": { ... } },   // each on unless its bands are "none"
   "digital":        { ... },   // the FT8, FT4, FT2 and JS8 dial table
   "ft":             { "ft8": { ... }, "ft4": { ... }, "ft2": { ... } },
   "js8":            { ... },
@@ -534,11 +534,12 @@ whole band.
 
 ### `psk`
 
-Each mode is off unless given bands.
+Each mode is on by default, on the bands whose streams reach a PSK segment
+already; given bands, streams are placed for it. `"none"` turns it off.
 
 | Key | Type | Option | |
 |---|---|---|---|
-| `psk31.bands`, `psk63.bands`, `psk125.bands`, `qpsk31.bands` | bands | `--psk31`, `--psk63`, `--psk125`, `--qpsk31` | the bands the mode is decoded on; `"skimmed"` is the option with no list (default none) |
+| `psk31.bands`, `psk63.bands`, `psk125.bands`, `qpsk31.bands` | bands | `--psk31`, `--psk63`, `--psk125`, `--qpsk31` | the bands the mode is decoded on; `"skimmed"` is the option with no list, `"none"` off (default: as `"skimmed"`, but never for another stream) |
 | `segments_khz` | band to a list of `[low, high]` kHz | `--psk-segments` | where PSK is looked for, your own in place of a band's built-in ones (default the built-in ones) |
 | `max_signals` | int 1-1000 | `--max-psk` | PSK signals a band decodes at once (default 50) |
 

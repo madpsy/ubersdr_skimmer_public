@@ -65,15 +65,15 @@ services:
       # Decode WSJT-X 3.2's JTTY on its dials (the web page's JTTY tab) and
       # spot its callers: telnet port 7302 and PSK Reporter; "false" turns it off
       JTTY: "true"
-      # PSK, each mode on its own: "true" for every band skimmed with a PSK
-      # segment, or e.g. "40,20"; off by default ("false" keeps it off, should
-      # a later version have it on). Take the # away to turn one on. The page's PSK
-      # tab; stations calling CQ or signing DE go to telnet port 7303 (every
-      # mode's) and PSK Reporter, never RBN. PSK31 and PSK63 are the usual two
-      # PSK31: "true"
-      # PSK63: "true"
-      # PSK125: "true"
-      # QPSK31: "true"
+      # PSK, each mode on its own, on by default wherever a band's stream reaches
+      # its PSK segments: the page's PSK tab; stations calling CQ or signing DE go
+      # to telnet port 7303 (every mode's) and PSK Reporter, never RBN. "false"
+      # turns one off, "40,20" has it on those bands alone, and "true" on every
+      # band, with more streams if they are needed to reach it
+      # PSK31: "false"
+      # PSK63: "false"
+      # PSK125: "false"
+      # QPSK31: "false"
       # Where PSK is looked for, kHz, in place of the built-in segments; a band
       # can have several, and one not named keeps its own
       # PSK_SEGMENTS: "20:14070-14080,40:7040-7044,40:7070-7074"

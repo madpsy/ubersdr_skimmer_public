@@ -33,11 +33,11 @@ running (a list of bands, e.g. `CW: "40,20"`, skims CW on those alone):
   own receiver. Each signal's messages show live on the web page's JTTY tab,
   with the calls heard and who they worked; the calls go to PSK Reporter when
   that is on and to telnet port 7302 (not to RBN). `JTTY: "false"` turns it off.
-- **PSK31, PSK63, PSK125 and QPSK31** (off by default, each turned on by
-  itself): `PSK31: "true"` looks for it where it is worked on each band
-  skimmed (20 m: 14.070 to 14.074 MHz) and shows each signal's text live on
-  the web page's PSK tab. Stations calling CQ or signing DE go to telnet port
-  7303 and PSK Reporter (not to RBN). See [PSK](#psk-off-by-default).
+- **PSK31, PSK63, PSK125 and QPSK31**: looked for where they are worked on
+  each band skimmed, contests too (20 m: 14.070 to 14.090 MHz, but for FT8's
+  3 kHz), each signal's text live on the web page's PSK tab. Stations calling
+  CQ or signing DE go to telnet port 7303 and PSK Reporter (not to RBN).
+  `PSK31: "false"` turns one off. See [PSK](#psk).
 - **FT8, FT4 and FT2** (off by default): decoded on the bands asked
   for by WSJT-X's FT8 and FT4 decoders and WSJT-X improved's FT2, built in
   (FT8 and FT4 the same decodes as WSJT-X's `jt9`, in 35-40% of its CPU
@@ -185,8 +185,8 @@ as a config file (passwords left out).
 | `MAX_RTTY` | `100` | RTTY signals each band decodes at once, shared by its streams (10 m has several); past it a new one goes undecoded (still kept clear of CW tracks), the log says so and the web page's RTTY bar shows it full |
 | `RTTY_TENS_HZ` | `false` | `true`: RTTY spots' frequencies to 10 Hz (`14083.45`), as RTTY Skimmer Server's `TensHz=1`, on telnet ports 7301 and 7303 and to RBN, which keeps the second decimal; `false` to 100 Hz (`14083.5`), as RTTY Skimmer Server's by default. CW's are always 100 Hz |
 | `JTTY` | `true` | decode WSJT-X 3.2's JTTY on its dials (7.090, 14.090, 21.090 and 28.090 MHz) wherever a stream covers one, shown live on the web page's JTTY tab; streams take a dial in where that costs no more of them. Its calls go to telnet port 7302 and PSK Reporter (with `PSKREPORTER`), never to RBN. `false` decodes none; a list of bands, e.g. `40,20,15`, decodes it on those dials only |
-| `PSK31`, `PSK63`, `PSK125`, `QPSK31` | off | each PSK mode on its own: `true` decodes it on every band of `BANDS` with a PSK segment, a list of bands, e.g. `40,20`, on those alone; `false` keeps it off, whatever a later version does by default. Shown live on the web page's PSK tab; stations calling CQ or signing DE go to telnet port 7303 (every mode's; PSK has no port of its own) and, with `PSKREPORTER`, to PSK Reporter, never to RBN, which takes none. PSK31 and PSK63 are the usual two |
-| `PSK_SEGMENTS` | the skimmer's | where PSK is looked for, band by band, in kHz, in place of the skimmer's: `20:14070-14080,40:7040-7044,40:7070-7074`. A band may have several; one not named keeps the skimmer's (the table under [PSK](#psk-off-by-default)). Anywhere within the band's edges, at least 1 kHz each. A band's streams take them in; what of one none can hold the log says at start. With `CONFIG`, edit them on the web page's Config tab instead (PSK segments) |
+| `PSK31`, `PSK63`, `PSK125`, `QPSK31` | on | each PSK mode on its own: on by default on every band of `BANDS` whose streams reach a PSK segment already; `true` places streams for it on every band with one, a list of bands, e.g. `40,20`, on those alone; `false` turns it off. Shown live on the web page's PSK tab; stations calling CQ or signing DE go to telnet port 7303 (every mode's; PSK has no port of its own) and, with `PSKREPORTER`, to PSK Reporter, never to RBN, which takes none. PSK31 and PSK63 are the usual two |
+| `PSK_SEGMENTS` | the skimmer's | where PSK is looked for, band by band, in kHz, in place of the skimmer's: `20:14070-14080,40:7040-7044,40:7070-7074`. A band may have several; one not named keeps the skimmer's (the table under [PSK](#psk)). Anywhere within the band's edges, at least 1 kHz each. A band's streams take them in; what of one none can hold the log says at start. With `CONFIG`, edit them on the web page's Config tab instead (PSK segments) |
 | `MAX_PSK` | `50` | PSK signals each band decodes at once, shared by its streams; past it a new one goes undecoded, and the log says so |
 | `FT8`, `FT4`, `FT2` | | bands to decode each mode on, e.g. `20,40` or `all`, or `true` for every band of `BANDS` with the mode's dial (default none), with WSJT-X's FT8 and FT4 decoders and WSJT-X improved's FT2, built in: senders to PSK Reporter (with `PSKREPORTER`) and FT8's and FT4's CQs to RBN; each mode's tab on the web page. Each band must be among `BANDS` |
 | `FT8_DEPTH`, `FT4_DEPTH`, `FT2_DEPTH` | `normal` (the compose file: `deep`) | the decoding depth: `fast`, `normal` or `deep` |
@@ -321,24 +321,28 @@ with a Reset to the built-in whole band. An install made before this has no
 `RTTY_SEGMENTS` line in its `docker-compose.yml`: add the line under
 `RTTY:` yourself.
 
-### PSK (off by default)
+### PSK
 
-PSK31, PSK63, PSK125 and QPSK31 are each turned on by themselves:
+PSK31, PSK63, PSK125 and QPSK31 are all on by default, on every band of
+`BANDS` whose stream reaches a PSK segment already: no stream is opened or
+made wider for them. Each is set by itself:
 
 ```yaml
-      PSK31: "true"       # every band of BANDS with a PSK segment
-      PSK63: "40,20"      # or these bands alone
+      PSK31: "true"       # every band with a PSK segment, more streams if need be
+      PSK63: "40,20"      # these bands alone, the same
+      QPSK31: "false"     # off
 ```
 
-They are looked for only where PSK is worked, which costs little CPU:
+They are looked for where PSK is worked and over the whole of what its
+contests allow, less FT8's own 3 kHz, which costs little CPU:
 
 | Band | kHz | Band | kHz |
 |---|---|---|---|
-| 160 | 1838-1840 | 17 | 18100-18104 |
-| 80 | 3580-3584 | 15 | 21070-21074 |
-| 40 | 7040-7044 and 7070-7074 | 12 | 24920-24924 |
-| 30 | 10140-10144 | 10 | 28120-28124 |
-| 20 | 14070-14074 | 6 | 50290-50294 |
+| 160 | 1838-1843 | 17 | 18100-18109 |
+| 80 | 3580-3615 | 15 | 21070-21074 and 21077-21148 |
+| 40 | 7040-7074 and 7077-7125 | 12 | 24920-24929 |
+| 30 | 10140-10150 | 10 | 28070-28074 and 28077-28189 |
+| 20 | 14070-14074 and 14077-14125 | 6 | 50290-50300 |
 
 `PSK_SEGMENTS` has your own in place of a band's, as many as you like:
 
@@ -346,8 +350,8 @@ They are looked for only where PSK is worked, which costs little CPU:
       PSK_SEGMENTS: "20:14070-14080,40:7040-7044"
 ```
 
-A contest spreads PSK well past these (up to 14080 kHz or so on 20 m): widen
-them for it. A band named has only what is given for it, so name both of
+FT8's own 3 kHz on 20, 15 and 10 m is left out: nobody works PSK there, and
+it costs the most to look through. A band named has only what is given for it, so name both of
 40 m's to keep both. A band the skimmer has none for (60 m) is decoded once
 given one. Wider costs more: every signal in a segment, FT8's too, is looked
 at to see whether it is PSK. A band's streams take its segments in; the log
@@ -1014,7 +1018,7 @@ wizard, in this order:
 3. **Bands**: each radio its own; a band another radio has moves with a
    click. A band a radio cannot tune (6 m on a Hermes
    Lite 2) is not offered.
-4. **Decoders**: CW, RTTY, JTTY, each PSK mode (off unless ticked on), FT8,
+4. **Decoders**: CW, RTTY, JTTY, each PSK mode, FT8,
    FT4, FT2, JS8, WSPR and FST4W. A band
    given a decoder is added to the bands skimmed if no stream would hold it.
 5. **Station**: callsign, locator, name and location. A receiver's can be
@@ -2707,21 +2711,24 @@ spots:
   --jtty BANDS       JTTY on these bands' dials only (40,20,15,10 or all;
                      default all)
   --psk31 [BANDS]    decode PSK31 on these bands (40,20; all; none); with no
-                     list, on every band skimmed that has a PSK segment. Off
-                     unless given. Every signal in the band's PSK segments
-                     is read at once and shown live on the web page's PSK
-                     tab; stations calling CQ or signing DE are spotted on
-                     the all-modes telnet port (three after --telnet's) and
-                     to PSK Reporter, never RBN. A band's streams take its
-                     PSK segments in
+                     list, on every band skimmed that has a PSK segment.
+                     Not given, the same, but only where the bands' streams
+                     reach already: with it given, they take its PSK
+                     segments in, more of them if need be. "none" turns it
+                     off. Every signal in the band's PSK segments is read at
+                     once and shown live on the web page's PSK tab; stations
+                     calling CQ or signing DE are spotted on the all-modes
+                     telnet port (three after --telnet's) and to PSK
+                     Reporter, never RBN
   --psk63 [BANDS]    PSK63, the same
   --psk125 [BANDS]   PSK125, the same
   --qpsk31 [BANDS]   QPSK31, the same, on either sideband
   --psk-segments T   where PSK is looked for, your own in place of the
-                     skimmer's (kHz: 160: 1838-1840, 80: 3580-3584,
-                     40: 7040-7044 and 7070-7074, 30: 10140-10144,
-                     20: 14070-14074, 17: 18100-18104, 15: 21070-21074,
-                     12: 24920-24924, 10: 28120-28124, 6: 50290-50294), each
+                     skimmer's (kHz: 160: 1838-1843, 80: 3580-3615,
+                     40: 7040-7074 and 7077-7125, 30: 10140-10150,
+                     20: 14070-14074 and 14077-14125, 17: 18100-18109,
+                     15: 21070-21074 and 21077-21148, 12: 24920-24929,
+                     10: 28070-28074 and 28077-28189, 6: 50290-50300), each
                      BAND:LO-HI, comma-separated:
                      "20:14070-14080,40:7040-7044,40:7070-7074". A band
                      named has only the ranges given; the others keep
