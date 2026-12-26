@@ -125,6 +125,7 @@ the command line.
   "spots":          { ... },   // which spots go out, and how often
   "rtty":           { ... },
   "jtty":           { ... },
+  "psk":            { "psk31": { ... }, "psk63": { ... }, "psk125": { ... }, "qpsk31": { ... } },   // each off unless given bands
   "digital":        { ... },   // the FT8, FT4, FT2 and JS8 dial table
   "ft":             { "ft8": { ... }, "ft4": { ... }, "ft2": { ... } },
   "js8":            { ... },
@@ -152,7 +153,8 @@ needed for a live run (and `source` only because a live run needs one).
 - `"input"`: a file of raw IQ (`--input`), offline.
 - `"radios"`: an array of radios, each one an HPSDR radio, a ka9q-radio
   radiod, a KiwiSDR running kiwi-offload, a Hermes Lite 2 on the
-  kiwi-offload gateware, an SDRplay RSP, an Airspy HF+, an RTL-SDR, an RX888 MkII, a Microtelecom Perseus, or (Windows) a radio through its
+  kiwi-offload gateware, an SDRplay RSP, an Airspy HF+, an Airspy R2 or Mini, an RTL-SDR, an RX888 MkII,
+  a Microtelecom Perseus, or (Windows) a radio through its
   Skimmer Server driver. Each is an
   object with `"kind"` saying which, and only the keys that kind takes.
   Radios of different kinds may be given together (a KiwiSDR for 80 m
@@ -196,7 +198,7 @@ words listed), **path** (a string, rule 8).
 | `margin_db` | int | `--margin` | reduced-depth IQ, 10-60 dB under the noise; 0 lossless (default 15) |
 | `insecure` | bool | `--insecure` | do not check its TLS certificate |
 | `gap_fill` | bool | `--no-gap-fill` when `false` | silence where its packets went missing (default true) |
-| `bands` | bands | `--bands` | the bands skimmed, `"all"` or a list; `"10:cw"`, `"10:beacons"`, `"6:cw"`, `"6:beacons"` one segment of 10 or 6 m alone (`["all", "10:cw"]`: every band, 10 m's CW segment only) |
+| `bands` | bands | `--bands` | the bands skimmed, `"all"` or a list; `"10:cw"`, `"10:beacons"`, `"6:cw"`, `"6:beacons"` one segment of 10 or 6 m alone (`["all", "10:cw"]`: every band, 10 m's CW segment only). `"4"`, `"2"`, `"70cm"` (never in `"all"`) on a radio that reaches them, each on a radio of its own |
 | `freq_hz` | number | `--freq` | one stream at this centre instead of `bands` |
 | `six_metres` | enum `cw` `whole` `off` | `--six-metres` | 6 m in `bands` (default whole) |
 | `freq_calibration` | number or string | `--freq-calibration` | how far the radio reads high, every frequency divided by it (as Skimmer Server's `FreqCalibration`): `1.000000468` or `"+0.5ppm"` |
@@ -222,7 +224,7 @@ Every radio, of any kind:
 
 | Key | Type | Option | |
 |---|---|---|---|
-| `kind` | enum `hpsdr` `ka9q` `kiwi` `hl2` `sdrplay` `airspyhf` `rtlsdr` `rx888` `perseus` `driver` | `--hpsdr`, `--ka9q`, `--kiwi`, `--hl2`, `--sdrplay`, `--airspyhf`, `--rtlsdr`, `--rx888`, `--perseus`, `--driver` | which kind of radio (required) |
+| `kind` | enum `hpsdr` `ka9q` `kiwi` `hl2` `sdrplay` `airspyhf` `airspy` `rtlsdr` `rx888` `perseus` `driver` | `--hpsdr`, `--ka9q`, `--kiwi`, `--hl2`, `--sdrplay`, `--airspyhf`, `--airspy`, `--rtlsdr`, `--rx888`, `--perseus`, `--driver` | which kind of radio (required) |
 | `bands` | bands | `--bands` after the radio | its bands (no band on two radios); `"10:cw"` and the like one segment alone, as the receiver's |
 | `freq_hz` | number | `--freq` after the radio | one receiver at this centre instead |
 | `mode` | enum `iq48` `iq96` `iq192` `iq384` | `--mode` after the radio | its receivers' width (a driver: no iq384; a Kiwi, an HL2 or an RSP: only a `freq_hz` stream's) |
@@ -312,8 +314,8 @@ each, as its dual-tuner mode has 1.4 MHz a tuner):
 
 `kind: "airspyhf"` adds (its library is built in: nothing to install). An
 HF+ sends one stream, up to 1180 kHz wide on firmware R6 (730 kHz on older
-firmware): one band, cut out of it as a stream of its own; to 31 MHz, so
-never 6 m. More bands than one stream holds are refused at the start:
+firmware): one band, cut out of it as a stream of its own; to 31 MHz, or
+4 m or 2 m on its VHF input, but never 6 m or 70 cm. More bands than one stream holds are refused at the start:
 
 | Key | Type | Option | |
 |---|---|---|---|
@@ -322,10 +324,24 @@ never 6 m. More bands than one stream holds are refused at the start:
 | `radio_tab` | bool | `--no-radio` when `false` | a Radio tab on a stream of its own, anywhere in its stream |
 | `radio_password` | string | `--radio-password` | |
 
+`kind: "airspy"` adds (an Airspy R2 or Mini; its library is built in; on
+Windows it needs WinUSB, `--airspy-driver install`). It tunes from 24 MHz up:
+one band of 12 m, 10 m, 6 m, 4 m, 2 m and 70 cm, cut out of its stream as a
+stream of its own. More bands than that are refused at the start. Not tried
+on a real one yet:
+
+| Key | Type | Option | |
+|---|---|---|---|
+| `serial` | string | `--airspy` | its serial number, 16 hex digits, or `any` (the only one there is) (required) |
+| `gain` | string | `--airspy-gain` | `agc` (default: the skimmer's AGC), or one of its 22 gain steps fixed, `"0"` to `"21"`; each `+linearity` or `+sensitivity` (which stages the gain is taken in) or neither (linearity to 6 m, sensitivity above), e.g. `agc+linearity` |
+| `bias_tee` | bool | `--airspy-bias-tee` | 4.5 V on its antenna input, for an active antenna (default false) |
+| `radio_tab` | bool | `--no-radio` when `false` | a Radio tab on a stream of its own, anywhere in its stream |
+| `radio_password` | string | `--radio-password` | |
+
 `kind: "rtlsdr"` adds (its driver is built in; on Windows it needs WinUSB,
 `--rtlsdr-driver install`). A dongle sends one 2.4 MS/s stream, 1.92 MHz of
 it used: one band, cut out of it as a stream of its own. HF needs an
-RTL-SDR Blog V4 (a V3 reaches it by direct sampling); 6 m any dongle. More
+RTL-SDR Blog V4 (a V3 reaches it by direct sampling); 6 m, 4 m, 2 m and 70 cm any dongle. More
 bands than one stream holds are refused at the start:
 
 | Key | Type | Option | |
@@ -470,6 +486,7 @@ built-in one.
 | `respot_min` | number | `--respot` | spot a station again only after this (default 10) |
 | `hold_min` | number | `--spot-hold` | never the same call, mode and kHz within this, whatever spotted it; 0 none (default 5) |
 | `self_spotting` | bool | `--self-spotting` | spot the station's own call (`station.call` and the reporters' calls), in any mode (default false: never, anywhere) |
+| `bad_calls` | bool or path | `--bad-calls [FILE]` | calls never spotted, on RBN or anywhere else, whether `reporting.rbn` is on or not; `*` and `?` in it are wildcards. `true`: BadCalls.txt; a path: that file. Checked line by line and read again when it changes, as `data`'s files; one not there yet holds no calls until it is |
 
 ### `rtty`
 
@@ -515,6 +532,35 @@ whole band.
 | `enabled` | bool | `--no-jtty` when `false` | (default true) |
 | `bands` | bands | `--jtty` | its dials on these bands only (default all) |
 
+### `psk`
+
+Each mode is off unless given bands.
+
+| Key | Type | Option | |
+|---|---|---|---|
+| `psk31.bands`, `psk63.bands`, `psk125.bands`, `qpsk31.bands` | bands | `--psk31`, `--psk63`, `--psk125`, `--qpsk31` | the bands the mode is decoded on; `"skimmed"` is the option with no list (default none) |
+| `segments_khz` | band to a list of `[low, high]` kHz | `--psk-segments` | where PSK is looked for, your own in place of a band's built-in ones (default the built-in ones) |
+| `max_signals` | int 1-1000 | `--max-psk` | PSK signals a band decodes at once (default 50) |
+
+```json
+"psk": {
+  "psk31": { "bands": "skimmed" },
+  "psk63": { "bands": ["40", "20"] },
+  "segments_khz": {
+    "20": [[14070, 14080]],
+    "40": [[7040, 7044], [7070, 7074]]
+  }
+}
+```
+
+A band named in `segments_khz` has only what is given for it, any number of
+ranges (a single one may be written `[14070, 14080]`); the others keep the
+built-in ones, and a band taken out goes back to its own. Each lies within
+the band's edges, is at least 1 kHz wide and overlaps no other of the band.
+A band's streams take them in; what of one none can hold is said at start
+(and by the Config tab's editor before saving). Left out, `null` or `{}`, the
+built-in segments are used. With no mode on they have no effect.
+
 ### `digital`
 
 | Key | Type | Option | |
@@ -554,7 +600,7 @@ only, never to RBN.
 
 | Key | Type | Option | |
 |---|---|---|---|
-| `bands` | bands | `--msk144` | the bands decoded (`["6"]`); `"skimmed"` is the option with no list: 6 m if skimmed (default none) |
+| `bands` | bands | `--msk144` | the bands decoded (`["6"]`); `"skimmed"` is the option with no list: 6 m, 4 m, 2 m and 70 cm where skimmed (default none) |
 | `depth` | enum `fast` `normal` `deep` | `--msk144-depth` | fast single pings only; deep also averages frames (default deep) |
 | `threads` | int 1-64 | `--msk144-threads` | decodes at once (default half the cores, 2-4) |
 
@@ -615,7 +661,6 @@ names (`W2`, `W15`, `F2`, `F5`, `F15`, `F30`) are taken too. Band names are
 | `call` | string | `--rbn-call` | the call RBN knows this skimmer by |
 | `modes` | list | `--rbn-modes` | the modes whose spots go to RBN, of `"cw"`, `"rtty"`, `"ft8"`, `"ft4"` (default all; at least one) |
 | `patt3ch` | bool | `--no-patt3ch` when `false` | only calls of RBN's shapes (default true) |
-| `bad_calls` | bool or path | `--rbn-bad-calls [FILE]` | `true`: BadCalls.txt; a path: that file. Checked line by line and read again when it changes, as `data`'s files; one not there yet holds no calls until it is |
 | `wsjtx` | array of `{ "port": int, "calibration": number }` | `--wsjtx PORT[:CAL]`, repeated | WSJT-X UDP sources of FT8/FT4 CQs |
 | `local_telnet_port` | int | `--agg-telnet` | the reporter's local-user telnet, as Aggregator's 7550 |
 | `watch` | bool | `--rbn-watch` | this skimmer's accuracy on RBN, on the web page's RBN Watch tab: RBN's CW feed read (logged in as `call`, else `station.call`) and our busted calls and bust rate set beside RBN's (default false) |
@@ -685,7 +730,7 @@ the web page (`web.port` not 0).
 
 | Key | Type | Option | |
 |---|---|---|---|
-| `port` | int | `--telnet` | CW's port; RTTY's, JTTY's and every mode's are the next three; 0 none (default 7300 live) |
+| `port` | int | `--telnet` | CW's port; RTTY's, JTTY's and every mode's (PSK's too) are the next three; 0 none (default 7300 live) |
 
 ### `web`
 
@@ -729,7 +774,7 @@ Watch tab (`reporting.rbn.watch`) does more.
 | `bcn` | path | `--bcn` | RBN's beacon list, bcn.csv: yours, used always and never fetched over |
 | `patt3ch` | path | `--patt3ch` | RBN's call shapes, patt3ch.lst: yours, used always and never fetched over |
 
-Each file named here (and `rtty.contests`, `reporting.rbn.bad_calls`) is
+Each file named here (and `rtty.contests`, `spots.bad_calls`) is
 checked line by line before the start (one that does not read stops it,
 and the Config tab's check refuses it, saying which line) and read again
 whenever it changes on disk; a change that does not read keeps the copy in
@@ -945,6 +990,26 @@ One HF+ on 20 m, its attenuator at 6 dB and its preamp on:
 `ubersdr-skimmer --airspyhf-check` says whether each HF+ is on USB, may be
 opened, and its firmware and rates, and streams each for a moment.
 
+### An Airspy R2 or Mini
+
+A Mini on 2 m, at a fixed gain:
+
+```json
+{
+  "version": 1,
+  "station": { "call": "MM9PSY", "locator": "IO86ha" },
+  "source": {
+    "radios": [
+      { "kind": "airspy", "serial": "any", "bands": ["2"], "gain": "14" }
+    ]
+  }
+}
+```
+
+`ubersdr-skimmer --airspy-check` says whether each one is on USB (on
+Windows, with WinUSB on it), may be opened, and its firmware and rates, and
+streams each for a moment.
+
 ### An RTL-SDR
 
 An RTL-SDR Blog V4 on 20 m, powering an active antenna:
@@ -1140,7 +1205,9 @@ setup wizard.
    on USB, whether this user may open it, its firmware and rates), and a
    card for each HF+ (in use by another program or not, its firmware, the
    widest band it holds), **Use** (the only one found, free, is used at
-   once, on 20 m) and **Test**. An **RTL-SDR** likewise: its check's layers,
+   once, on 20 m) and **Test**. An **Airspy R2 or Mini** likewise (its model
+   and firmware; used on 10 m), with its **Bias tee**, and on Windows
+   **Install the driver**. An **RTL-SDR** likewise: its check's layers,
    a card for each dongle (its tuner and how it reaches HF), **Use**, its
    **Bias tee** (`bias_tee`) and **Test**; on Windows, **Install the
    driver** when a dongle has no WinUSB on it (Windows asks for an
@@ -1148,15 +1215,15 @@ setup wizard.
    (`gain`).
 3. **Bands**, 6 m; each radio's own, where there are several: a band is
    skimmed by one of them, and one clicked that another has moves. An HF+,
-   an RTL-SDR and a Perseus have one band: another clicked takes its place. An RSP's bands
+   an Airspy, an RTL-SDR and a Perseus have one band: another clicked takes its place. An RSP's bands
    must lie in one window of it: the bands that would not, with those
    chosen, are greyed, and one clicked changes to a window that holds it
    (said); the window planned is said (its edges and bits), or why none
    holds the bands; and the groups one window holds are offered, each a
    click. A decoder's bands, with only RSPs, are theirs: a band no RSP
    skims cannot be added to one.
-4. **Decoders:** CW, RTTY, JTTY; FT8, FT4, FT2, JS8, WSPR off, on the skimmed
-   bands, every band or chosen ones; WSPR's modes.
+4. **Decoders:** CW, RTTY, JTTY; PSK31, PSK63, PSK125, QPSK31, FT8, FT4,
+   FT2, JS8, WSPR off, on the skimmed bands, every band or chosen ones; WSPR's modes.
 5. **Station**, filled in from the receiver chosen if asked.
 6. **Reporting:** RBN, PSK Reporter, WSPRnet; QRZ.com.
 7. **Services:** the telnet and web ports; the addresses admin is allowed from.

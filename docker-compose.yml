@@ -65,6 +65,18 @@ services:
       # Decode WSJT-X 3.2's JTTY on its dials (the web page's JTTY tab) and
       # spot its callers: telnet port 7302 and PSK Reporter; "false" turns it off
       JTTY: "true"
+      # PSK, each mode on its own: "true" for every band skimmed with a PSK
+      # segment, or e.g. "40,20"; off by default ("false" keeps it off, should
+      # a later version have it on). Take the # away to turn one on. The page's PSK
+      # tab; stations calling CQ or signing DE go to telnet port 7303 (every
+      # mode's) and PSK Reporter, never RBN. PSK31 and PSK63 are the usual two
+      # PSK31: "true"
+      # PSK63: "true"
+      # PSK125: "true"
+      # QPSK31: "true"
+      # Where PSK is looked for, kHz, in place of the built-in segments; a band
+      # can have several, and one not named keeps its own
+      # PSK_SEGMENTS: "20:14070-14080,40:7040-7044,40:7070-7074"
       # Your callsign: spots go out (to telnet and RBN) as CALLSIGN-#.
       # Empty: the receiver's CW skimmer callsign, else its callsign.
       CALLSIGN: ""
@@ -113,7 +125,7 @@ services:
       # VALIDATION: "normal"  # relaxed, normal or strict
       # SELF_SPOTTING: "false"  # "true": spot the station's own call (by default never: it hears itself transmit, on its harmonics too)
       # RBN_DRY_RUN: "false"  # sign on to RBN and judge spots, but upload none
-      # RBN_BAD_CALLS: "false"  # "true": send RBN no spot of a call in ./cache/BadCalls.txt (one call a line)
+      # BAD_CALLS: "false"  # "true": never spot a call in ./cache/BadCalls.txt, on RBN or anywhere else (one call a line; * and ? are wildcards)
       # WEB_PORT: "6101"      # the web page, proxied by UberSDR at /addon/skimmer/
       # TELNET_PORT: "7300"   # DX-cluster telnet (CW Skimmer Server's format), RTTY's on the next port, JTTY's the one after; 0 = off
       # AGG_TELNET_PORT: ""   # with RBN, the reporter's local-user telnet (e.g. 7550)
@@ -122,6 +134,7 @@ services:
       # NOISE_FILTER: "true"  # "false": track signals in SSB, data and noise in the CW segments too
       # RTTY_FILTER: "true"   # "false": track signals on RTTY too
       # MAX_RTTY: "100"      # RTTY signals each band decodes at once (its streams share them)
+      # MAX_PSK: "50"        # PSK signals each band decodes at once (its streams share them)
       # AUTO_CALIBRATE: "false" # "true": with RBN, calibrate by SM7IUN's daily skew as each list comes in
       # RTTY_TENS_HZ: "false" # "true": RTTY spots' frequencies to 10 Hz (14083.45), as RTTY Skimmer Server's TensHz
       # PSKREPORTER_ANTENNA: ""  # the antenna, as PSK Reporter shows it
@@ -161,6 +174,13 @@ services:
       # AIRSPYHF: "any"       # its serial number (16 hex digits), or "any" (the only one plugged in)
       # AIRSPYHF_GAIN: "agc"  # "agc:low", or "ATT" fixed (0-48 dB); each "+preamp" or not
       #   (BANDS above: its one band, e.g. "20"; "all" is taken as "20")
+      # An Airspy R2 or Mini instead (its library is built in): uncomment this,
+      # the two /dev/bus/usb lines below, and put its udev rule on the host
+      # (README: Airspy R2 or Mini).
+      # AIRSPY: "any"         # its serial number (16 hex digits), or "any" (the only one plugged in)
+      # AIRSPY_GAIN: "agc"    # or one of its gain steps fixed, "0"-"21"; each "+linearity", "+sensitivity" or neither
+      # AIRSPY_BIAS_TEE: "false"  # "true": 4.5 V on its antenna input, for an active antenna
+      #   (BANDS above: its one band, 12 m or above, e.g. "2"; "all" is taken as "10")
       # An RTL-SDR instead (its driver is built in; HF needs an RTL-SDR Blog
       # V4): uncomment this, the two /dev/bus/usb lines below, and on the host
       # put its udev rule and keep the kernel's TV driver off it (README:
@@ -197,7 +217,7 @@ services:
       # kept over a restart or an update (and with CONFIG, the config
       # file's directory)
       - ./config:/data/config
-      # An SDRplay RSP, an Airspy HF+, an RTL-SDR, an RX888 or a Perseus: the host's USB (with device_cgroup_rules below)
+      # An SDRplay RSP, an Airspy, an RTL-SDR, an RX888 or a Perseus: the host's USB (with device_cgroup_rules below)
       # - /dev/bus/usb:/dev/bus/usb
     # device_cgroup_rules:
     #   - "c 189:* rmw"     # USB devices, as they come and go (an RSP, an RX888 or a Perseus comes back as a new one once its firmware is in)
