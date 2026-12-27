@@ -20,7 +20,7 @@ services:
       # as CALLSIGN-# with the receiver's call, name, QTH and locator by
       # default; "false" turns it off
       RBN: "true"
-      # RBN_MODES: "cw,rtty,ft8,ft4"  # the modes whose spots go to RBN (default all); e.g. "cw" alone
+      # RBN_MODES: "cw,rtty,psk31,psk63,psk125,ft8,ft4"  # the modes whose spots go to RBN (default all); e.g. "cw" alone
       # Watch this skimmer's accuracy on RBN (the web page's RBN Watch tab):
       # RBN's CW feed read, logged in as the callsign, for every skimmer's
       # spots, and our busted calls and bust rate beside RBN's; "true" turns it on
@@ -67,8 +67,8 @@ services:
       JTTY: "true"
       # PSK, each mode on its own, on by default wherever a band's stream reaches
       # its PSK segments: the page's PSK tab; stations calling CQ or signing DE go
-      # to telnet port 7303 (every mode's) and PSK Reporter, never RBN. "false"
-      # turns one off, "40,20" has it on those bands alone, and "true" on every
+      # to telnet port 7303 (every mode's), PSK Reporter and RBN (not QPSK31's).
+      # "false" turns one off, "40,20" has it on those bands alone, and "true" on every
       # band, with more streams if they are needed to reach it
       # PSK31: "false"
       # PSK63: "false"

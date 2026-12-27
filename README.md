@@ -154,7 +154,7 @@ as a config file (passwords left out).
 | `RBN` | `true` | report spots to the Reverse Beacon Network (as RBN Aggregator does); `false` turns it off. RBN needs the station's locator: without one (the receiver publishes no GPS locator and `LOCATOR` is unset) the reporter does not start, the log says so, and the skimmer runs on without it |
 | `RBN_DRY_RUN` | `false` | sign on to RBN and judge spots, but upload none |
 | `RBN_CALL` | `CALLSIGN` | the call RBN knows the skimmer by, its spots as `RBN_CALL-#` |
-| `RBN_MODES` | all | with `RBN`, the modes whose spots go to RBN, of `cw`, `rtty`, `ft8` and `ft4`, a comma between: `cw` sends CW alone, `rtty,ft8` no CW. The others are still skimmed and spotted everywhere else (telnet, PSK Reporter, the web page); with RTTY not sent, no RTTY skimmer signs on to RBN. The RBN tab shows which go, and counts those held back |
+| `RBN_MODES` | all | with `RBN`, the modes whose spots go to RBN, of `cw`, `rtty`, `psk31`, `psk63`, `psk125`, `ft8` and `ft4`, a comma between: `cw` sends CW alone, `rtty,ft8` only those two. The others are still skimmed and spotted everywhere else (telnet, PSK Reporter, the web page); with RTTY not sent, no RTTY skimmer signs on to RBN. The RBN tab shows which go, and counts those held back |
 | `RBN_WATCH` | `false` | `true`: watch this skimmer's accuracy on RBN, on the web page's RBN Watch tab. It reads RBN's CW feed (logged in as `RBN_CALL`), which carries every skimmer's spots, and counts a spotted call as busted when few skimmers heard it there and then while a call a spelling away was heard by many, as RBN's bust lists do. It shows our busted calls (each with the call it should have been, the spot's SNR, and our speed beside the other skimmers' for the real call) and our bust rate over 15 minutes, an hour and 24 hours, beside RBN's as a whole, its median node and each skimmer software's (from RBN's node list). Each spot's verdict is final half an hour after it. Kept over a restart. The tab's Whole days part compares every node over up to 7 whole days of RBN's history, the days fetched from RBN by the skimmer (one comparison each 30 seconds; the last 7 days used kept in `./cache`): bust rates, coverage, and how closely each software's speed (WPM) readings match the other nodes' on the same signals |
 | `WEB_PORT` | `6101` | the web page |
 | `TELNET_PORT` | `7300` | DX-cluster telnet, in CW Skimmer Server's format, RTTY's spots on the next port (7301) in RTTY Skimmer Server's, JTTY's on 7302, every mode's on 7303; `0` turns them all off |
@@ -185,7 +185,7 @@ as a config file (passwords left out).
 | `MAX_RTTY` | `100` | RTTY signals each band decodes at once, shared by its streams (10 m has several); past it a new one goes undecoded (still kept clear of CW tracks), the log says so and the web page's RTTY bar shows it full |
 | `RTTY_TENS_HZ` | `false` | `true`: RTTY spots' frequencies to 10 Hz (`14083.45`), as RTTY Skimmer Server's `TensHz=1`, on telnet ports 7301 and 7303 and to RBN, which keeps the second decimal; `false` to 100 Hz (`14083.5`), as RTTY Skimmer Server's by default. CW's are always 100 Hz |
 | `JTTY` | `true` | decode WSJT-X 3.2's JTTY on its dials (7.090, 14.090, 21.090 and 28.090 MHz) wherever a stream covers one, shown live on the web page's JTTY tab; streams take a dial in where that costs no more of them. Its calls go to telnet port 7302 and PSK Reporter (with `PSKREPORTER`), never to RBN. `false` decodes none; a list of bands, e.g. `40,20,15`, decodes it on those dials only |
-| `PSK31`, `PSK63`, `PSK125`, `QPSK31` | on | each PSK mode on its own: on by default on every band of `BANDS` whose streams reach a PSK segment already; `true` places streams for it on every band with one, a list of bands, e.g. `40,20`, on those alone; `false` turns it off. Shown live on the web page's PSK tab; stations calling CQ or signing DE go to telnet port 7303 (every mode's; PSK has no port of its own) and, with `PSKREPORTER`, to PSK Reporter, never to RBN, which takes none. PSK31 and PSK63 are the usual two |
+| `PSK31`, `PSK63`, `PSK125`, `QPSK31` | on | each PSK mode on its own: on by default on every band of `BANDS` whose streams reach a PSK segment already; `true` places streams for it on every band with one, a list of bands, e.g. `40,20`, on those alone; `false` turns it off. Shown live on the web page's PSK tab; stations calling CQ or signing DE go to telnet port 7303 (every mode's; PSK has no port of its own) and, with `PSKREPORTER`, to PSK Reporter; PSK31's, PSK63's and PSK125's CQs also go to RBN, with `RBN` on (`RBN_MODES`). PSK31 and PSK63 are the usual two |
 | `PSK_SEGMENTS` | the skimmer's | where PSK is looked for, band by band, in kHz, in place of the skimmer's: `20:14070-14080,40:7040-7044,40:7070-7074`. A band may have several; one not named keeps the skimmer's (the table under [PSK](#psk)). Anywhere within the band's edges, at least 1 kHz each. A band's streams take them in; what of one none can hold the log says at start. With `CONFIG`, edit them on the web page's Config tab instead (PSK segments) |
 | `MAX_PSK` | `50` | PSK signals each band decodes at once, shared by its streams; past it a new one goes undecoded, and the log says so |
 | `FT8`, `FT4`, `FT2` | | bands to decode each mode on, e.g. `20,40` or `all`, or `true` for every band of `BANDS` with the mode's dial (default none), with WSJT-X's FT8 and FT4 decoders and WSJT-X improved's FT2, built in: senders to PSK Reporter (with `PSKREPORTER`) and FT8's and FT4's CQs to RBN; each mode's tab on the web page. Each band must be among `BANDS` |
@@ -2718,8 +2718,8 @@ spots:
                      off. Every signal in the band's PSK segments is read at
                      once and shown live on the web page's PSK tab; stations
                      calling CQ or signing DE are spotted on the all-modes
-                     telnet port (three after --telnet's) and to PSK
-                     Reporter, never RBN
+                     telnet port (three after --telnet's), to PSK Reporter
+                     and, but for QPSK31, to RBN (--rbn-modes)
   --psk63 [BANDS]    PSK63, the same
   --psk125 [BANDS]   PSK125, the same
   --qpsk31 [BANDS]   QPSK31, the same, on either sideband
@@ -2964,11 +2964,11 @@ output:
   --rbn-call CALL    the call RBN knows this skimmer by, its spots as
                      CALL-# (default --call)
   --rbn-modes LIST   with --rbn, the modes whose spots go to RBN, of cw, rtty,
-                     ft8 and ft4 (default all of them): rtty,ft8 sends no CW
-                     spots, cw no RTTY, FT8 or FT4. They are skimmed and
-                     spotted elsewhere all the same (telnet, PSK Reporter,
-                     the web page); RTTY not sent, no RTTY skimmer signs on
-                     to RBN
+                     psk31, psk63, psk125, ft8 and ft4 (default all of them):
+                     rtty,ft8 sends no others, cw CW's alone. They are
+                     skimmed and spotted elsewhere all the same (telnet, PSK
+                     Reporter, the web page); RTTY not sent, no RTTY skimmer
+                     signs on to RBN
   --no-patt3ch       with --rbn, also send calls that fit no shape in RBN's
                      patt3ch.lst (with QRZ lookups, a call QRZ knows is sent
                      regardless)
