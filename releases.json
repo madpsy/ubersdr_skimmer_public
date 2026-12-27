@@ -1,6 +1,28 @@
 {
  "releases": [
   {
+   "version": "v2026.12.27-4",
+   "date": "2026-12-27",
+   "new": [
+    "PSK31, PSK63, PSK125 and QPSK31, on by default: a PSK tab with every signal's text live, spots on the all-modes telnet port and PSK Reporter, and PSK31, PSK63 and PSK125 CQs on RBN. Turn any off under Decoders on the Config tab, and choose where each band is skimmed under PSK segments",
+    "Airspy R2 and Airspy Mini (--airspy), on 12 m, 10 m, 6 m, 4 m, 2 m or 70 cm, one band each. Not yet tried on a real one: if you have one, please send us what ubersdr-skimmer --airspy-check says",
+    "4 m, 2 m and 70 cm, on an RTL-SDR, an SDRplay RSP, an Airspy R2 or Mini, an Airspy HF+ (4 m and 2 m, not yet tried on a real one) or a radiod that reaches them: CW, RTTY, FT8, FT4, JS8, MSK144 and WSPR. Never in \"all\": each needs a radio of its own, added on the Config tab, then its band clicked",
+    "a band's RTTY, JTTY or PSK in a window of its own, like CW's (20 m ↗ at the top of each tab): spots and signals on a rolling chart and waterfall or a map, who is calling where, and the text of any you point at, with readers to pop out",
+    "wildcards in BadCalls.txt: * for any characters, ? for any one (DL1ABC*)"
+   ],
+   "changed": [
+    "the calls in BadCalls.txt are never spotted anywhere, not only on RBN, and it works with RBN off",
+    "RBN_BAD_CALLS and --rbn-bad-calls are now BAD_CALLS and --bad-calls; the old names still work"
+   ],
+   "fixed": [
+    "with an UberSDR receiver and one more radio, the page did not say when that radio was missing",
+    "a radio that is there, but set to bands it cannot do, was said to be missing",
+    "update.sh, and a new install, downloaded the skimmer but did not start it",
+    "an RTL-SDR with an older tuner (E4000, FC0012, FC0013, FC2580) was offered bands it cannot receive; the Config tab now offers only those its tuner reaches, and a start says why it refuses another",
+    "two skimmers on one computer with different calls (G0ABC and G0ABC-1) registered on cluster.ubersdr.org as new skimmers at nearly every start"
+   ]
+  },
+  {
    "version": "v2026.12.23",
    "date": "2026-12-23",
    "new": [
